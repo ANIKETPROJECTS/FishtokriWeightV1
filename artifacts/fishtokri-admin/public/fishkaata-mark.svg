@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144" fill="none" role="img" aria-labelledby="title">
+  <title id="title">FishKaata fish mark</title>
+  <rect width="144" height="144" rx="34" fill="#172F53"/>
+  <defs>
+    <clipPath id="fish-highlight">
+      <polygon points="70,0 56,60 130,60 130,0"/>
+    </clipPath>
+  </defs>
+  <g transform="matrix(1.2 0 0 1.2 7 36)">
+    <path d="M6 30 C28 8 66 8 92 27 L114 10 Q103 30 114 50 L92 33 C66 52 28 52 6 30 Z" fill="#F4F7FF"/>
+    <path d="M6 30 C28 8 66 8 92 27 L114 10 Q103 30 114 50 L92 33 C66 52 28 52 6 30 Z" fill="#7C93E0" clip-path="url(#fish-highlight)"/>
+    <path d="M70 2 L56 58" stroke="#364FA0" stroke-width="3.2"/>
+    <circle cx="24" cy="28" r="2.6" fill="#14264F"/>
+  </g>
+</svg>

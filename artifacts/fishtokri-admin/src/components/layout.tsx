@@ -303,12 +303,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className={`flex items-center pt-5 pb-1 ${expanded ? "justify-start px-4" : "justify-center"}`}>
           {expanded ? (
             <img
-              src="/fishkaata-logo.svg"
+              src="/fishkaata-brand-dark.svg"
               alt="FishKaata — Seafood, Stock, Weight"
               className="w-full max-w-[188px] h-[54px] object-contain"
             />
           ) : (
-            <img src="/fishkaata-icon.svg" alt="FishKaata" className="w-10 h-10 object-contain" />
+            <img src="/fishkaata-mark.svg" alt="FishKaata" className="w-10 h-10 object-contain" />
           )}
         </div>
 

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="100" viewBox="80 160 480 100" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">FishKaata logo</title>
+  <desc id="desc">A stylized fish beside the FishKaata wordmark.</desc>
+  <defs>
+    <clipPath id="fish-highlight">
+      <polygon points="70,0 56,60 130,60 130,0"/>
+    </clipPath>
+  </defs>
+  <g transform="matrix(1.25 0 0 1.25 90.5078 172.5)">
+    <path d="M6 30 C28 8 66 8 92 27 L114 10 Q103 30 114 50 L92 33 C66 52 28 52 6 30 Z" fill="#F4F7FF"/>
+    <path d="M6 30 C28 8 66 8 92 27 L114 10 Q103 30 114 50 L92 33 C66 52 28 52 6 30 Z" fill="#7C93E0" clip-path="url(#fish-highlight)"/>
+    <path d="M70 2 L56 58" stroke="#364FA0" stroke-width="3.2"/>
+    <circle cx="24" cy="28" r="2.6" fill="#14264F"/>
+  </g>
+  <path d="M264.5 175.5v69" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1"/>
+  <text x="289.492" y="226.992" fill="#FFFFFF" font-family="Poppins, sans-serif" font-size="42" font-weight="600" letter-spacing="-0.5" textLength="82.591" lengthAdjust="spacingAndGlyphs">Fish</text>
+  <text x="372.083" y="226.992" fill="#B9C9FF" font-family="Poppins, sans-serif" font-size="42" font-weight="600" letter-spacing="-0.5" textLength="127.070" lengthAdjust="spacingAndGlyphs">Kaata</text>
+  <text x="289.492" y="242.161" fill="#D5DEEC" font-family="Poppins, sans-serif" font-size="10.5" font-weight="500" letter-spacing="5" textLength="259.987" lengthAdjust="spacingAndGlyphs">SEAFOOD · STOCK · WEIGHT</text>
+</svg>

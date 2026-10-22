@@ -36,7 +36,7 @@ export default function RoleSelect() {
         </div>
         <div className="relative z-10 flex flex-col justify-between p-12 w-full text-white">
           <img
-            src="/fishkaata-logo.svg"
+            src="/fishkaata-brand-dark.svg"
             alt="FishKaata — Seafood, Stock, Weight"
             className="w-[220px] h-[63px] object-contain object-left"
           />
@@ -68,7 +68,7 @@ export default function RoleSelect() {
           {/* Mobile brand */}
           <div className="lg:hidden mb-8">
             <img
-              src="/fishkaata-logo-light.svg"
+              src="/fishkaata-brand-light.svg"
               alt="FishKaata — Seafood, Stock, Weight"
               className="w-[220px] h-[63px] object-contain object-left"
             />

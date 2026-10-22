@@ -112,7 +112,7 @@ export function useGlobalOrderAlert() {
               newIds.length === 1
                 ? "1 new order arrived on FishKaata"
                 : `${newIds.length} new orders arrived on FishKaata`,
-            icon: "/fishkaata-icon.svg",
+            icon: "/fishkaata-mark.svg",
             tag: "fishtokri-new-order",
             renotify: true,
           });
