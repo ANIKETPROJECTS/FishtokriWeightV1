@@ -17,3 +17,4 @@
 - [Day-end preorder inclusion](day-end-report-preorders.md) — paid confirmed preorders count as sales before handover and must not be status-filtered out of the report.
 - [Single-hub product scope](single-hub-product-scope.md) — treat FishTokri operations as one hub unless the user explicitly asks otherwise.
 - [Batch fish parts and shared stock](batch-fish-parts.md) — carry part names forward and use current rates across stock; POS deductions consume oldest stock first.
+- [FishKaata brand name](fishkaata-brand.md) — client wants FishKaata as the software name; “kaata” refers to weighing.
