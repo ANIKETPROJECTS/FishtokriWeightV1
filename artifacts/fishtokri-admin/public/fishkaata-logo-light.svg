@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="176" viewBox="0 0 620 176" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">FishKaata logo</title>
+  <desc id="desc">A fish standing on a digital weighing scale beside the FishKaata wordmark.</desc>
+  <defs>
+    <linearGradient id="iconBg" x1="12" y1="12" x2="148" y2="148" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#244779"/>
+      <stop offset="1" stop-color="#172F53"/>
+    </linearGradient>
+    <linearGradient id="fishFill" x1="37" y1="37" x2="109" y2="70" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D8F6EF"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(12 12)">
+    <rect width="144" height="144" rx="34" fill="url(#iconBg)"/>
+    <rect x="48" y="9" width="48" height="23" rx="6" fill="#A9C4D4"/>
+    <rect x="53" y="13" width="38" height="14" rx="3" fill="#102846"/>
+    <text x="72" y="22" fill="#49C7B3" font-family="Arial, sans-serif" font-size="7" font-weight="700" text-anchor="middle">1.25 kg</text>
+    <path d="M72 32v15" stroke="#EAF7F5" stroke-width="4" stroke-linecap="round"/>
+    <path d="M42 62 30 51v21l12-10Z" fill="#49C7B3"/>
+    <path d="M40 62c10-14 31-18 49-9 5 2.4 10 5.4 14 9-4 3.6-9 6.6-14 9-18 9-39 5-49-9Z" fill="url(#fishFill)"/>
+    <path d="m57 48 9-8 6 10M59 76l8 7 6-10" fill="#49C7B3"/>
+    <circle cx="91" cy="59" r="2.2" fill="#173454"/>
+    <path d="M41 70h62l15 19H26l15-19Z" fill="#EAF7F5"/>
+    <path d="M23 89h98v8H23z" fill="#A9C4D4"/>
+    <path d="M32 103h10M102 103h10" stroke="#49C7B3" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <text x="184" y="88" fill="#18365F" font-family="Inter, Manrope, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-2.2">Fish<tspan fill="#159A8D">Kaata</tspan></text>
+  <path d="M187 108h53" stroke="#F0715D" stroke-width="4" stroke-linecap="round"/>
+  <text x="187" y="137" fill="#64748B" font-family="Inter, Manrope, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.2">SEAFOOD  ·  STOCK  ·  WEIGHT</text>
+</svg>

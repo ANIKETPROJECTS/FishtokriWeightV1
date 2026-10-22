@@ -138,12 +138,11 @@ export default function Login() {
           <div className="absolute inset-0 bg-gradient-to-br from-[#0D1F3C] via-[#0D1F3C]/95 to-[#162B4D]/90" />
         </div>
         <div className="relative z-10 flex flex-col justify-between p-12 w-full text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center">
-              <img src="/fishkaata-mark.png" alt="FishKaata" className="w-8 h-8 object-contain" />
-            </div>
-            <span className="text-lg font-semibold tracking-tight">FishKaata</span>
-          </div>
+          <img
+            src="/fishkaata-logo.svg"
+            alt="FishKaata — Seafood, Stock, Weight"
+            className="w-[220px] h-[63px] object-contain object-left"
+          />
 
           <div className="space-y-4 max-w-md">
             <h2 className="text-3xl xl:text-4xl font-semibold leading-tight">
@@ -178,11 +177,12 @@ export default function Login() {
           </button>
 
           {/* Mobile brand */}
-          <div className="lg:hidden flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 rounded-lg bg-[#0D1F3C] flex items-center justify-center">
-              <img src="/fishkaata-mark.png" alt="FishKaata" className="w-7 h-7 object-contain" />
-            </div>
-            <span className="text-lg font-semibold tracking-tight text-[#0D1F3C]">FishKaata</span>
+          <div className="lg:hidden mb-8">
+            <img
+              src="/fishkaata-logo-light.svg"
+              alt="FishKaata — Seafood, Stock, Weight"
+              className="w-[220px] h-[63px] object-contain object-left"
+            />
           </div>
 
           <div className="mb-8">
