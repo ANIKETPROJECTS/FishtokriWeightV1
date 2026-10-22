@@ -140,9 +140,9 @@ export default function Login() {
         <div className="relative z-10 flex flex-col justify-between p-12 w-full text-white">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center">
-              <img src="/logo.png" alt="FishTokri" className="w-8 h-8 object-contain" />
+              <img src="/fishkaata-mark.png" alt="FishKaata" className="w-8 h-8 object-contain" />
             </div>
-            <span className="text-lg font-semibold tracking-tight">FishTokri</span>
+            <span className="text-lg font-semibold tracking-tight">FishKaata</span>
           </div>
 
           <div className="space-y-4 max-w-md">
@@ -156,7 +156,7 @@ export default function Login() {
           </div>
 
           <div className="text-xs text-white/40">
-            © {new Date().getFullYear()} FishTokri. All rights reserved.
+            © {new Date().getFullYear()} FishKaata. All rights reserved.
           </div>
         </div>
       </div>
@@ -180,9 +180,9 @@ export default function Login() {
           {/* Mobile brand */}
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-lg bg-[#0D1F3C] flex items-center justify-center">
-              <img src="/logo.png" alt="FishTokri" className="w-7 h-7 object-contain" />
+              <img src="/fishkaata-mark.png" alt="FishKaata" className="w-7 h-7 object-contain" />
             </div>
-            <span className="text-lg font-semibold tracking-tight text-[#0D1F3C]">FishTokri</span>
+            <span className="text-lg font-semibold tracking-tight text-[#0D1F3C]">FishKaata</span>
           </div>
 
           <div className="mb-8">

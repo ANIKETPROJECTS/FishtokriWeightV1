@@ -110,9 +110,9 @@ export function useGlobalOrderAlert() {
           new Notification("🔔 New Order!", {
             body:
               newIds.length === 1
-                ? "1 new order arrived on FishTokri"
-                : `${newIds.length} new orders arrived on FishTokri`,
-            icon: "/favicon.ico",
+                ? "1 new order arrived on FishKaata"
+                : `${newIds.length} new orders arrived on FishKaata`,
+            icon: "/fishkaata-mark.png",
             tag: "fishtokri-new-order",
             renotify: true,
           });

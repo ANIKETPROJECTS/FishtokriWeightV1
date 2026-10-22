@@ -11,15 +11,46 @@ id = "_ULFns-qV2pt3QMkRUZNN"
 uri = "file://prompt.md"
 type = "text"
 title = "Coupon Logic Implementation Prompt"
+logical_id = "00da6f50-c61e-4337-af79-b04ce26d4916"
 
 [[outputs]]
 id = "w-muzyQInFcQM4RxNMka_"
 uri = "file://prompt2.md"
 type = "text"
 title = "Wallet Payment Integration Prompt"
+logical_id = "620d0acf-93a4-4e82-aba8-7c8e1e5b41c1"
 
 [[outputs]]
 id = "0Vo8Z8oTByTZJ-6l4tk6Y"
 uri = "file://prompt3.md"
 type = "text"
 title = "Timeslot Order-Count Logic & Hiding Rules"
+logical_id = "fd3dfd39-73e8-43cd-b052-8b38a7f059eb"
+
+[[outputs]]
+id = "PKhLKlCh3FhI2jv4QyQxd"
+uri = "file://attached_assets/fishkaata-logo.svg"
+type = "image"
+title = "FishKaata logo — digital scale"
+description = "Revised editable SVG: fish on a platform weighing machine with a digital kg display, not a clock dial."
+logical_id = "3571fea0-ac9b-44a4-8cc9-a751225604a5"
+content_hash = "sha256:10a9a06ae637fd4f267d946a8dc5977979003e8f7359eaca4a2f34d662fc4844"
+size = 2115
+mtime_ms = 1792655900580
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:061ae68c-d8b8-4ebb-96b8-69d7985245e3/3571fea0-ac9b-44a4-8cc9-a751225604a5/e781b921-e117-4117-92b2-13c23145a7eb"
+storage_version_token = "1792655930936592"
+content_type = "image/svg+xml"
+
+[[outputs]]
+id = "CmEnMPGrZvmouvBwqd7JI"
+uri = "file://attached_assets/fishkaata-icon.svg"
+type = "image"
+title = "FishKaata weighing-scale app icon"
+description = "Matching square icon showing a fish on a platform scale with a digital weight display."
+logical_id = "4232cf99-e8cb-4226-bb7a-81042cce44ed"
+content_hash = "sha256:23e9df1f4bd7e0afa9d1826f9d8fbee153172b2d3d2582bab03e454d4d5d0906"
+size = 1496
+mtime_ms = 1792655901080
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:061ae68c-d8b8-4ebb-96b8-69d7985245e3/4232cf99-e8cb-4226-bb7a-81042cce44ed/e600f4c9-1a2b-46a7-80d0-474773f16a07"
+storage_version_token = "1792655932281947"
+content_type = "image/svg+xml"

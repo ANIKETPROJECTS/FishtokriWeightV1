@@ -300,10 +300,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         } md:translate-x-0`}
       >
         {/* Brand */}
-        <div className="flex justify-center pt-5 pb-1">
-          <div className="w-16 h-12 rounded-lg bg-white flex items-center justify-center flex-shrink-0">
-            <img src="/logo.png" alt="FishTokri" className="w-14 h-10 object-contain" />
+        <div className={`flex items-center pt-5 pb-1 ${expanded ? "justify-start px-4 gap-2.5" : "justify-center"}`}>
+          <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center flex-shrink-0">
+            <img src="/fishkaata-mark.png" alt="" className="w-9 h-8 object-contain" />
           </div>
+          {expanded && <span className="text-base font-semibold tracking-tight">FishKaata</span>}
         </div>
 
         {/* Role Label — hidden for delivery */}
