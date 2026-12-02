@@ -36,7 +36,7 @@ export default function MyHubs() {
     ? admin.superHubIds
     : admin?.superHubId ? [admin.superHubId] : [];
 
-  const { data: superHubsData, isLoading } = useGetSuperHubs(undefined, {
+  const { data: superHubsData, isLoading } = useGetSuperHubs({
     query: { queryKey: getGetSuperHubsQueryKey() },
   });
 

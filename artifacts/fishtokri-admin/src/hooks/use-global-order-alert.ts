@@ -21,6 +21,8 @@ export function useGlobalOrderAlert() {
 
   // ── BroadcastChannel + Notification permission ──────────────────────────────
   useEffect(() => {
+    let ch: BroadcastChannel | null = null;
+
     // Ask for notification permission once (user gesture not required for this)
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
@@ -28,7 +30,7 @@ export function useGlobalOrderAlert() {
 
     // Open a channel shared by all tabs of this origin
     if ("BroadcastChannel" in window) {
-      const ch = new BroadcastChannel(CHANNEL_NAME);
+      ch = new BroadcastChannel(CHANNEL_NAME);
       channelRef.current = ch;
 
       // When ANOTHER tab plays the alert, absorb those IDs so we don't re-alert
@@ -40,11 +42,12 @@ export function useGlobalOrderAlert() {
         }
       };
 
-      return () => {
-        ch.close();
-        channelRef.current = null;
-      };
     }
+
+    return () => {
+      ch?.close();
+      if (channelRef.current === ch) channelRef.current = null;
+    };
   }, []);
 
   // ── Polling ──────────────────────────────────────────────────────────────────
@@ -114,7 +117,6 @@ export function useGlobalOrderAlert() {
                 : `${newIds.length} new orders arrived on FishKaata`,
             icon: "/fishkaata-mark.svg",
             tag: "fishtokri-new-order",
-            renotify: true,
           });
         }
 

@@ -93,9 +93,9 @@ function normalizePreorderAvailability(raw: any): PreorderAvailability {
   const type: PreorderAvailabilityType = ["all", "weekdays", "date_range", "date_range_and_weekdays"].includes(String(raw?.type))
     ? raw.type
     : "all";
-  const weekdays = Array.from(new Set(
+  const weekdays = Array.from(new Set<number>(
     (Array.isArray(raw?.weekdays) ? raw.weekdays : [])
-      .map((day: any) => Number(day))
+      .map((day: unknown) => Number(day))
       .filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6),
   )).sort((a, b) => a - b);
   return {

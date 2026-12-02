@@ -73,7 +73,7 @@ export default function HubDetail() {
   const role = getAdminRole();
   const isSuperHub = role === "super_hub";
 
-  const { data: superHubsData } = useGetSuperHubs(undefined, {
+  const { data: superHubsData } = useGetSuperHubs({
     query: { queryKey: getGetSuperHubsQueryKey() },
   });
   const superHub = superHubsData?.superHubs.find((h) => h.id === superHubId);

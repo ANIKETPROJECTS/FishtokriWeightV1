@@ -15,6 +15,8 @@ export default function Login() {
   const search = useSearch();
   const params = new URLSearchParams(search);
   const role = params.get("role");
+  const loginRole = (["master_admin", "super_hub", "sub_hub", "delivery_person"] as const)
+    .find((candidate) => candidate === role) ?? "master_admin";
   const { toast } = useToast();
 
   const loginMutation = useLogin();
@@ -81,7 +83,7 @@ export default function Login() {
     e.preventDefault();
     setError(null);
     loginMutation.mutate(
-      { data: { email, password, loginRole: (role || "master_admin") as any } },
+      { data: { email, password, loginRole } },
       {
         onSuccess: (data) => {
           persistAuth(data.token, data.admin);

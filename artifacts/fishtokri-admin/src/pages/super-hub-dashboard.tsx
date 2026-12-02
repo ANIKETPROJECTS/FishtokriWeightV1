@@ -104,7 +104,7 @@ export default function SuperHubDashboard() {
     admin?.superHubIds?.length > 0 ? admin.superHubIds : admin?.superHubId ? [admin.superHubId] : []
   ).map(String);
 
-  const { data: superHubsData, isLoading: hubsLoading, refetch: refetchHubs } = useGetSuperHubs(undefined, {
+  const { data: superHubsData, isLoading: hubsLoading, refetch: refetchHubs } = useGetSuperHubs({
     query: { queryKey: getGetSuperHubsQueryKey() },
   });
 

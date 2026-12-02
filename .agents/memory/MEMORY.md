@@ -12,6 +12,7 @@
 - [FTW inventory ownership](ftw-frontend-inventory.md) — FTW UPI starts in the storefront, but explicit admin edits/cancellations/deletes/restores use the normal admin inventory flow.
 - [Quiet runtime logging](quiet-runtime-logging.md) — production defaults to error-only output; request logs are disabled and PM2 stdout is discarded.
 - [Filtered pnpm startup installs](filtered-pnpm-startup-installs.md) — install each runtime’s dependency closure separately; broad or concurrent workspace installs fail on Replit.
+- [API spec generation on Node 20](api-spec-node20-codegen.md) — recent Orval needs `Map.groupBy`; set output versions explicitly to match Zod 3 and TanStack Query 5.
 - [POS takeaway reporting](pos-takeaway-reporting.md) — walk-in sales may omit name/phone; preserve customer creation for complete details and count sales by creation date.
 - [POS weight overage](pos-weight-based-overage.md) — normal takeaway sales for any kg-priced POS product may bill up to 1 kg above stock while logging the excess.
 - [Day-end preorder inclusion](day-end-report-preorders.md) — paid confirmed preorders count as sales before handover and must not be status-filtered out of the report.

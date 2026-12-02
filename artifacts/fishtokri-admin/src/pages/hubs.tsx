@@ -59,7 +59,7 @@ type SortOption = "name_asc" | "name_desc" | "subhubs_asc" | "subhubs_desc" | "s
 type UserEntry = { name: string; email: string; phone: string; role: "super_hub" | "sub_hub" };
 
 export default function Hubs() {
-  const { data: superHubsData, isLoading } = useGetSuperHubs(undefined, {
+  const { data: superHubsData, isLoading } = useGetSuperHubs({
     query: { queryKey: getGetSuperHubsQueryKey() },
   });
 
@@ -473,7 +473,7 @@ function SuperHubForm({ hub, onBack }: { hub: any | null; onBack: () => void }) 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { name, location, imageUrl, status: isActive ? "Active" : ("Inactive" as const) };
+    const payload = { name, location, imageUrl, status: isActive ? ("Active" as const) : ("Inactive" as const) };
     if (isEditing) {
       updateMutation.mutate({ id: hub.id, data: payload }, {
         onSuccess: () => {

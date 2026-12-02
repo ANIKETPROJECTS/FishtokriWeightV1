@@ -27,7 +27,7 @@ export function OrderQrScanner({ open, onOpenChange, onSuccess }: {
   const handlingRef = useRef(false);
   const onOpenChangeRef = useRef(onOpenChange);
   const onSuccessRef = useRef(onSuccess);
-  const toastRef = useRef<ReturnType<typeof useToast>["toast"]>();
+  const toastRef = useRef<ReturnType<typeof useToast>["toast"] | null>(null);
   const { toast } = useToast();
   const [starting, setStarting] = useState(true);
   const [cameraError, setCameraError] = useState("");

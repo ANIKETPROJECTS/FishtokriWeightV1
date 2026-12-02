@@ -153,7 +153,6 @@ export function useNewOrderPopup(): NewOrderPopupState {
               : `${newOrders.length} new orders arrived`,
             icon: "/favicon.ico",
             tag: "fishtokri-new-order",
-            renotify: true,
             },
           );
         }

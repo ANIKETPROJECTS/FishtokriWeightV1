@@ -621,6 +621,13 @@ components:
           type: string
         password:
           type: string
+        loginRole:
+          type: string
+          enum:
+            - master_admin
+            - super_hub
+            - sub_hub
+            - delivery_person
       required:
         - email
         - password
