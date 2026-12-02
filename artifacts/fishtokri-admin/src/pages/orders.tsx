@@ -1677,6 +1677,33 @@ export default function Orders() {
     };
   }, { weightKg: 0, amount: 0 });
 
+  const maxScaleEntryWeight = (entry: (typeof scaleEntries)[number]) => {
+    const product = productsForMode.find((candidate) => String(candidate._id) === entry.productId);
+    if (!product) return 0;
+    const batch = (product.batches ?? []).find((item: any) => String(item._id ?? item.id) === entry.batchId);
+    const available = Math.max(0, Number(batch?.quantity ?? product.quantity) || 0);
+    const sameStock = (item: { productId: string; batchId?: string }) =>
+      item.productId === entry.productId && (item.batchId ?? "") === (entry.batchId ?? "");
+    const alreadyInOrder = selectedProducts
+      .filter(sameStock)
+      .reduce((total, item) => total + Math.max(0, Number(item.quantity) || 0), 0);
+    const otherQueuedWeight = scaleEntries
+      .filter((candidate) => candidate.id !== entry.id && sameStock(candidate))
+      .reduce((total, candidate) => total + weightForScaleEntry(candidate), 0);
+    const canUsePosBuffer =
+      orderDeliveryType === "takeaway" &&
+      posProductMode === "normal" &&
+      isWeightBasedProduct(product) &&
+      !entry.partName &&
+      available > 0;
+    const allowedTotal = available + (canUsePosBuffer ? POS_WEIGHT_OVERAGE_LIMIT_KG : 0);
+    return Math.max(0, allowedTotal - alreadyInOrder - otherQueuedWeight);
+  };
+
+  const hasOverLimitScaleEntry = scaleEntries.some((entry) =>
+    weightForScaleEntry(entry) > maxScaleEntryWeight(entry) + 1e-9
+  );
+
   const addScaleWeightsToOrder = () => {
     if (scaleEntries.length === 0) {
       toast({ title: "Select products to weigh", description: "Choose one or more weight-based products first.", variant: "destructive" });
@@ -4485,6 +4512,8 @@ export default function Orders() {
                       const product = productsForMode.find((candidate) => String(candidate._id) === entry.productId);
                       if (!product) return null;
                       const weightKg = weightForScaleEntry(entry);
+                      const maxWeight = maxScaleEntryWeight(entry);
+                      const isOverLimit = weightKg > maxWeight + 1e-9;
                       const amount = scaleEntryPrice(product, entry) * weightKg;
                       return (
                         <div key={entry.id} className="rounded-lg border border-[#F2D4D0] bg-white p-2">
@@ -4503,14 +4532,17 @@ export default function Orders() {
                                 type="number"
                                 inputMode="numeric"
                                 min="0"
+                                max={Math.floor(maxWeight)}
                                 step="1"
                                 value={entry.kg}
                                 onKeyDown={(event) => { if (event.key.length === 1 && /[eE+\-.,]/.test(event.key)) event.preventDefault(); }}
                                 onChange={(event) => {
                                   const value = event.target.value;
                                   if (!/^\d*$/.test(value)) return;
+                                  const normalizedValue = value.replace(/^0+(?=\d)/, "");
+                                  if (weightForScaleEntry({ ...entry, kg: normalizedValue }) > maxWeight + 1e-9) return;
                                   setScaleEntries((current) => current.map((candidate) =>
-                                   candidate.id === entry.id ? { ...candidate, kg: value } : candidate
+                                    candidate.id === entry.id ? { ...candidate, kg: normalizedValue } : candidate
                                   ));
                                 }}
                                 placeholder="0"
@@ -4525,15 +4557,18 @@ export default function Orders() {
                                 type="number"
                                 inputMode="numeric"
                                 min="0"
-                                max="999"
+                                max={Math.max(0, Math.min(999, Math.floor((maxWeight - (Number(entry.kg) || 0)) * 1000)))}
                                 step="1"
                                 value={entry.grams}
                                 onKeyDown={(event) => { if (event.key.length === 1 && /[eE+\-.,]/.test(event.key)) event.preventDefault(); }}
                                 onChange={(event) => {
                                   const value = event.target.value;
-                                  if (!/^\d*$/.test(value) || (value !== "" && Number(value) > 999)) return;
+                                  if (!/^\d*$/.test(value)) return;
+                                  const normalizedValue = value.replace(/^0+(?=\d)/, "");
+                                  if (normalizedValue !== "" && Number(normalizedValue) > 999) return;
+                                  if (weightForScaleEntry({ ...entry, grams: normalizedValue }) > maxWeight + 1e-9) return;
                                   setScaleEntries((current) => current.map((candidate) =>
-                                   candidate.id === entry.id ? { ...candidate, grams: value } : candidate
+                                   candidate.id === entry.id ? { ...candidate, grams: normalizedValue } : candidate
                                   ));
                                 }}
                                 placeholder="0"
@@ -4552,6 +4587,15 @@ export default function Orders() {
                               <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
+                          <p
+                            className={`mt-1 text-xs ${isOverLimit ? "font-semibold text-red-700" : "text-black"}`}
+                            role={isOverLimit ? "alert" : undefined}
+                            data-testid={`text-weigh-limit-${entry.id}`}
+                          >
+                            {isOverLimit
+                              ? `This weight is over the limit. Maximum additional weight: ${formatOrderWeight(maxWeight)}.`
+                              : `Maximum additional weight: ${formatOrderWeight(maxWeight)}.`}
+                          </p>
                         </div>
                       );
                     })}
@@ -4565,7 +4609,8 @@ export default function Orders() {
                     <button
                       type="button"
                       onClick={addScaleWeightsToOrder}
-                      className="h-9 rounded-lg bg-[#F05B4E] px-3 text-xs font-bold text-white hover:bg-[#D94A3D]"
+                      disabled={hasOverLimitScaleEntry}
+                      className="h-9 rounded-lg bg-[#F05B4E] px-3 text-xs font-bold text-white hover:bg-[#D94A3D] disabled:cursor-not-allowed disabled:opacity-50"
                       data-testid="button-apply-test-scale"
                     >
                       Add {scaleEntries.length} weighed item{scaleEntries.length === 1 ? "" : "s"}
