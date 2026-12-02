@@ -19,3 +19,4 @@
 - [Single-hub product scope](single-hub-product-scope.md) — treat FishTokri operations as one hub unless the user explicitly asks otherwise.
 - [Batch fish parts and shared stock](batch-fish-parts.md) — carry part names forward and use current rates across stock; POS deductions consume oldest stock first.
 - [FishKaata brand name](fishkaata-brand.md) — client wants FishKaata as the software name; “kaata” refers to weighing.
+- [Client-specific page visibility](client-page-visibility.md) — admin pages may be intentionally hidden per client; do not expose them during checks.
