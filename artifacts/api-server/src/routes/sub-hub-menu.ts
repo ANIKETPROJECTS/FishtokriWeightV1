@@ -275,13 +275,13 @@ router.put("/products/:productId", async (req, res) => {
     if (couponIds !== undefined) {
       const oldCouponIds: string[] = (existing.couponIds ?? []).map((c: any) => String(c));
       const newCouponIds: string[] = (Array.isArray(couponIds) ? couponIds : []).map((c: any) => String(c));
-      const removedCouponIds = oldCouponIds.filter((id) => !newCouponIds.includes(id)).map((id) => toId(id)).filter(Boolean);
-      const addedCouponIds = newCouponIds.filter((id) => !oldCouponIds.includes(id)).map((id) => toId(id)).filter(Boolean);
+      const removedCouponIds = oldCouponIds.filter((id) => !newCouponIds.includes(id)).map((id) => toId(id)).filter((id): id is mongoose.Types.ObjectId => id !== null);
+      const addedCouponIds = newCouponIds.filter((id) => !oldCouponIds.includes(id)).map((id) => toId(id)).filter((id): id is mongoose.Types.ObjectId => id !== null);
       const productIdStr = String(oid);
       if (removedCouponIds.length > 0) {
         await ctx.conn.db.collection("coupons").updateMany(
           { _id: { $in: removedCouponIds } },
-          { $pull: { applicableProducts: productIdStr } }
+          { $pull: { applicableProducts: productIdStr } } as any
         );
       }
       if (addedCouponIds.length > 0) {
@@ -527,7 +527,9 @@ router.post("/coupons", async (req, res) => {
     const result = await ctx.conn.db.collection("coupons").insertOne(doc);
     const couponOid = result.insertedId;
     if (doc.applicableProducts.length > 0) {
-      const productOids = doc.applicableProducts.map((p: any) => toId(typeof p === "string" ? p : String(p))).filter(Boolean);
+      const productOids = doc.applicableProducts
+        .map((p: any) => toId(typeof p === "string" ? p : String(p)))
+        .filter((id: mongoose.Types.ObjectId | null): id is mongoose.Types.ObjectId => id !== null);
       await ctx.conn.db.collection("products").updateMany(
         { _id: { $in: productOids } },
         { $addToSet: { couponIds: couponOid } }
@@ -577,12 +579,12 @@ router.put("/coupons/:couponId", async (req, res) => {
     if (applicableProducts !== undefined) {
       const oldIds: string[] = (existing.applicableProducts ?? []).map((p: any) => String(p));
       const newIds: string[] = (Array.isArray(applicableProducts) ? applicableProducts : []).map((p: any) => String(p));
-      const removedIds = oldIds.filter((id) => !newIds.includes(id)).map((id) => toId(id)).filter(Boolean);
-      const addedIds = newIds.filter((id) => !oldIds.includes(id)).map((id) => toId(id)).filter(Boolean);
+      const removedIds = oldIds.filter((id) => !newIds.includes(id)).map((id) => toId(id)).filter((id): id is mongoose.Types.ObjectId => id !== null);
+      const addedIds = newIds.filter((id) => !oldIds.includes(id)).map((id) => toId(id)).filter((id): id is mongoose.Types.ObjectId => id !== null);
       if (removedIds.length > 0) {
         await ctx.conn.db.collection("products").updateMany(
           { _id: { $in: removedIds } },
-          { $pull: { couponIds: oid } }
+          { $pull: { couponIds: oid } } as any
         );
       }
       if (addedIds.length > 0) {
@@ -607,11 +609,13 @@ router.delete("/coupons/:couponId", async (req, res) => {
     if (!oid) { res.status(400).json({ error: "InvalidId", message: "Invalid coupon ID" }); return; }
     const existing = await ctx.conn.db.collection("coupons").findOne({ _id: oid });
     if (existing) {
-      const productOids = (existing.applicableProducts ?? []).map((p: any) => toId(String(p))).filter(Boolean);
+      const productOids = (existing.applicableProducts ?? [])
+        .map((p: any) => toId(String(p)))
+        .filter((id: mongoose.Types.ObjectId | null): id is mongoose.Types.ObjectId => id !== null);
       if (productOids.length > 0) {
         await ctx.conn.db.collection("products").updateMany(
           { _id: { $in: productOids } },
-          { $pull: { couponIds: oid } }
+          { $pull: { couponIds: oid } } as any
         );
       }
     }
@@ -647,7 +651,7 @@ router.get("/combos", async (req, res) => {
         const id = inc.productId;
         const oid = toId(String(id));
         return oid;
-      }).filter(Boolean);
+      }).filter((id): id is mongoose.Types.ObjectId => id !== null);
 
       if (productIds.length === 0) continue;
 
@@ -949,7 +953,7 @@ router.put("/sections/:sectionId/items", async (req, res) => {
     if (!sectionOid) { res.status(400).json({ error: "InvalidId", message: "Invalid section ID" }); return; }
     const { type, itemIds } = req.body;
     const col = type === "combos" ? "combos" : "products";
-    const newOids = Array.isArray(itemIds) ? itemIds.map((id: any) => toId(String(id))).filter(Boolean) : [];
+    const newOids = Array.isArray(itemIds) ? itemIds.map((id: any) => toId(String(id))).filter((id): id is mongoose.Types.ObjectId => id !== null) : [];
     await ctx.conn.db.collection(col).updateMany({ sectionId: sectionOid }, { $pull: { sectionId: sectionOid } } as any);
     if (newOids.length > 0) {
       await ctx.conn.db.collection(col).updateMany({ _id: { $in: newOids } }, { $addToSet: { sectionId: sectionOid } });

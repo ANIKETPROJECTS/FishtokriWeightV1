@@ -1577,8 +1577,13 @@ router.post("/", async (req: ScopedRequest, res) => {
     const preCheckCoupons = extractOrderCoupons(orderDoc);
     if (preCheckCoupons.length > 0 && resolvedCustomerId) {
       const cColPre = await getCustomersCollection();
+      const customerObjectId = toId(resolvedCustomerId);
+      if (!customerObjectId) {
+        res.status(400).json({ error: "InvalidCustomerId", message: "Customer ID is invalid." });
+        return;
+      }
       const customerDoc = await cColPre.findOne(
-        { _id: toId(resolvedCustomerId) },
+        { _id: customerObjectId },
         { projection: { activeCoupons: 1, usedCoupons: 1 } },
       );
 
@@ -1606,7 +1611,7 @@ router.post("/", async (req: ScopedRequest, res) => {
           const ordersConn = await getOrdersDb();
           const parsedIds = rawOrderIds
             .map((id: string) => { try { return toId(String(id)); } catch { return null; } })
-            .filter(Boolean);
+            .filter((id): id is mongoose.Types.ObjectId => id !== null);
           const existingOrders = parsedIds.length > 0
             ? await ordersConn.db.collection(COLLECTION)
                 .find({ _id: { $in: parsedIds } }, { projection: { _id: 1 } })
@@ -1622,7 +1627,7 @@ router.post("/", async (req: ScopedRequest, res) => {
           }
           // Recompute activeUsedCount after pruning
           const refreshed = await cColPre.findOne(
-            { _id: toId(resolvedCustomerId) },
+            { _id: customerObjectId },
             { projection: { activeCoupons: 1 } },
           );
           const refreshedEntry = (refreshed?.activeCoupons ?? []).find(
@@ -1642,8 +1647,13 @@ router.post("/", async (req: ScopedRequest, res) => {
           if (orderDoc.subHubName) {
             try {
               const subHubConn = await getSubHubDbConnection(String(orderDoc.subHubName));
+              const couponObjectId = toId(reqCoupon.couponId);
+              if (!couponObjectId) {
+                res.status(400).json({ error: "InvalidCouponId", message: "Coupon ID is invalid." });
+                return;
+              }
               const couponDoc = await subHubConn.db.collection("coupons").findOne(
-                { _id: toId(reqCoupon.couponId) },
+                { _id: couponObjectId },
                 { projection: { maxUsage: 1, isActive: 1 } },
               );
               if (couponDoc && couponDoc.maxUsage != null) {
@@ -1672,8 +1682,13 @@ router.post("/", async (req: ScopedRequest, res) => {
         if (orderDoc.subHubName) {
           try {
             const subHubConn = await getSubHubDbConnection(String(orderDoc.subHubName));
+            const couponObjectId = toId(reqCoupon.couponId);
+            if (!couponObjectId) {
+              res.status(400).json({ error: "InvalidCouponId", message: "Coupon ID is invalid." });
+              return;
+            }
             const couponDoc = await subHubConn.db.collection("coupons").findOne(
-              { _id: toId(reqCoupon.couponId) },
+              { _id: couponObjectId },
               { projection: { maxUsage: 1, isActive: 1 } },
             );
             if (couponDoc && couponDoc.maxUsage != null) {
@@ -1808,7 +1823,7 @@ router.post("/", async (req: ScopedRequest, res) => {
                 orderId: String(orderDoc.orderId || ""),
                 orderRef: String(result.insertedId),
               },
-            },
+            } as any,
           }
         );
         if (claim.matchedCount === 0) {

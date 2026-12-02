@@ -112,7 +112,7 @@ async function fetchTemplateBody(name: string): Promise<{ name: string; body: st
     url.searchParams.set("api-key", apiKey());
     const resp = await fetch(url.toString());
     if (!resp.ok) return { name, body: null, footer: null };
-    const t = await resp.json() as { components?: any[] };
+    const t = await resp.json() as unknown as { components?: any[] };
     const comps: any[] = t.components ?? [];
     const body = comps.find((c: any) => c.type === "BODY");
     const footer = comps.find((c: any) => c.type === "FOOTER");

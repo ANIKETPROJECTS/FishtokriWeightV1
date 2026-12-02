@@ -392,7 +392,7 @@ router.get("/wastage", async (req: ScopedRequest, res) => {
           _id: {
             $in: movProductIdStrs.map((id) => {
               try { return new mongoose.mongo.ObjectId(id); } catch { return null; }
-            }).filter(Boolean),
+            }).filter((id): id is mongoose.Types.ObjectId => id !== null),
           },
         })
         .project({ _id: 1, price: 1, batches: 1 })

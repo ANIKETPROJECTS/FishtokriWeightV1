@@ -154,7 +154,7 @@ router.delete("/accounts/:id", denyIfNotMaster as any, async (req, res) => {
     const oid = toId(req.params.id);
     if (!oid) { res.status(400).json({ message: "Invalid id" }); return; }
     const doc = await Account.findByIdAndDelete(oid);
-    if (!doc) return res.status(404).json({ message: "Account not found" });
+    if (!doc) { res.status(404).json({ message: "Account not found" }); return; }
     res.json({ message: "Deleted" });
   } catch (e: any) {
     res.status(500).json({ message: e.message });
@@ -195,7 +195,7 @@ router.put("/receipts/:id", denyIfNotMaster as any, async (req, res) => {
   try {
     const Receipt = getReceiptModel();
     const oid = toId(req.params.id);
-    if (!oid) return res.status(400).json({ message: "Invalid id" });
+    if (!oid) { res.status(400).json({ message: "Invalid id" }); return; }
     const doc = await Receipt.findByIdAndUpdate(oid, req.body, { new: true, runValidators: true });
     if (!doc) { res.status(404).json({ message: "Receipt not found" }); return; }
     res.json(serializeTx(doc));
@@ -210,7 +210,7 @@ router.delete("/receipts/:id", denyIfNotMaster as any, async (req, res) => {
     const oid = toId(req.params.id);
     if (!oid) { res.status(400).json({ message: "Invalid id" }); return; }
     const doc = await Receipt.findByIdAndDelete(oid);
-    if (!doc) return res.status(404).json({ message: "Receipt not found" });
+    if (!doc) { res.status(404).json({ message: "Receipt not found" }); return; }
     res.json({ message: "Deleted" });
   } catch (e: any) {
     res.status(500).json({ message: e.message });
@@ -244,7 +244,7 @@ router.put("/payments/:id", denyIfNotMaster as any, async (req, res) => {
   try {
     const Payment = getPaymentModel();
     const oid = toId(req.params.id);
-    if (!oid) return res.status(400).json({ message: "Invalid id" });
+    if (!oid) { res.status(400).json({ message: "Invalid id" }); return; }
     const doc = await Payment.findByIdAndUpdate(oid, req.body, { new: true, runValidators: true });
     if (!doc) { res.status(404).json({ message: "Payment not found" }); return; }
     res.json(serializeTx(doc));
@@ -257,9 +257,9 @@ router.delete("/payments/:id", denyIfNotMaster as any, async (req, res) => {
   try {
     const Payment = getPaymentModel();
     const oid = toId(req.params.id);
-    if (!oid) return res.status(400).json({ message: "Invalid id" });
+    if (!oid) { res.status(400).json({ message: "Invalid id" }); return; }
     const doc = await Payment.findByIdAndDelete(oid);
-    if (!doc) return res.status(404).json({ message: "Payment not found" });
+    if (!doc) { res.status(404).json({ message: "Payment not found" }); return; }
     res.json({ message: "Deleted" });
   } catch (e: any) {
     res.status(500).json({ message: e.message });

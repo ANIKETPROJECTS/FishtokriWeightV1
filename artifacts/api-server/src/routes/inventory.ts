@@ -699,7 +699,7 @@ router.post("/adjustments", async (req, res) => {
           yieldPercentage: it.yieldPercentage,
           shelfLifeCategory: it.shelfLifeCategory,
           shelfLifeDays: it.shelfLifeCategory === "A1" || it.shelfLifeCategory === "A2"
-            ? SHELF_LIFE_DAYS[it.shelfLifeCategory]
+            ? SHELF_LIFE_DAYS[it.shelfLifeCategory as "A1" | "A2"]
             : undefined,
           expiryDate: it.expiryDate,
           receivedDate: it.receivedDate ?? date ?? now,
