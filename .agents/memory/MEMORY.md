@@ -20,3 +20,4 @@
 - [Batch fish parts and shared stock](batch-fish-parts.md) — carry part names forward and use current rates across stock; POS deductions consume oldest stock first.
 - [FishKaata brand name](fishkaata-brand.md) — client wants FishKaata as the software name; “kaata” refers to weighing.
 - [Client-specific page visibility](client-page-visibility.md) — admin pages may be intentionally hidden per client; do not expose them during checks.
+- [Batch cleaning yields](batch-cleaning-yields.md) — record actual cleaned weights for Tiger Prawns and Surmai; do not assume zero cleaning loss.
