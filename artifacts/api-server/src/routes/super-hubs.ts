@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { createTypedRouter } from "../lib/typed-router.js";
 import { SuperHub } from "../db/models/super-hub.js";
 import { SubHub } from "../db/models/sub-hub.js";
 import { requireAuth } from "../middlewares/auth.js";
@@ -11,7 +11,7 @@ import {
 } from "../middlewares/scope.js";
 import { generateDbName, getSubHubDbConnection, dropSubHubDb } from "../db/sub-hub-connections.js";
 
-const router: IRouter = Router();
+const router = createTypedRouter();
 router.use(requireAuth as any);
 router.use(loadScope as any);
 

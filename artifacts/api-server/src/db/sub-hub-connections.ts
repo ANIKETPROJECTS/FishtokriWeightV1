@@ -6,7 +6,11 @@ if (!process.env.MONGODB_URI) {
 }
 
 const BASE_URI = process.env.MONGODB_URI;
-const connectionCache = new Map<string, mongoose.Connection>();
+type ConnectedConnection = mongoose.Connection & {
+  db: NonNullable<mongoose.Connection["db"]>;
+};
+
+const connectionCache = new Map<string, ConnectedConnection>();
 
 function buildUri(dbName: string): string {
   const url = new URL(BASE_URI);
@@ -14,7 +18,7 @@ function buildUri(dbName: string): string {
   return url.toString();
 }
 
-export async function getSubHubDbConnection(dbName: string): Promise<mongoose.Connection> {
+export async function getSubHubDbConnection(dbName: string): Promise<ConnectedConnection> {
   if (connectionCache.has(dbName)) {
     const conn = connectionCache.get(dbName)!;
     if (conn.readyState === 1) return conn;
@@ -22,8 +26,13 @@ export async function getSubHubDbConnection(dbName: string): Promise<mongoose.Co
   }
   const uri = buildUri(dbName);
   const conn = await mongoose.createConnection(uri).asPromise();
-  connectionCache.set(dbName, conn);
-  return conn;
+  if (!conn.db) {
+    await conn.close();
+    throw new Error(`MongoDB connection for "${dbName}" opened without a database handle.`);
+  }
+  const connectedConn = conn as ConnectedConnection;
+  connectionCache.set(dbName, connectedConn);
+  return connectedConn;
 }
 
 export function generateDbName(name: string): string {

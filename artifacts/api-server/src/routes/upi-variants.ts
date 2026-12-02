@@ -1,9 +1,9 @@
-import { Router } from "express";
+import { createTypedRouter } from "../lib/typed-router.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { loadScope, type ScopedRequest } from "../middlewares/scope.js";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
 
-const router = Router();
+const router = createTypedRouter();
 router.use(requireAuth as any);
 router.use(loadScope as any);
 

@@ -81,7 +81,7 @@ router.post("/upload-media", upload.single("file"), async (req, res) => {
     const fd = new FormData();
     fd.append(
       "file",
-      new Blob([req.file.buffer], { type: req.file.mimetype }),
+      new Blob([new Uint8Array(req.file.buffer)], { type: req.file.mimetype }),
       req.file.originalname,
     );
     fd.append("folder", "chatbot");
@@ -112,7 +112,7 @@ async function fetchTemplateBody(name: string): Promise<{ name: string; body: st
     url.searchParams.set("api-key", apiKey());
     const resp = await fetch(url.toString());
     if (!resp.ok) return { name, body: null, footer: null };
-    const t = await resp.json();
+    const t: { components?: any[] } = await resp.json();
     const comps: any[] = t.components ?? [];
     const body = comps.find((c: any) => c.type === "BODY");
     const footer = comps.find((c: any) => c.type === "FOOTER");

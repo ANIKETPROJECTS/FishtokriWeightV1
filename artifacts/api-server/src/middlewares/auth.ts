@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.SESSION_SECRET;
+const JWT_SECRET = (() => {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("SESSION_SECRET must be set.");
+  return secret;
+})();
 
-if (!JWT_SECRET) {
-  throw new Error("SESSION_SECRET must be set.");
-}
-
-export interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest extends Request<Record<string, string>> {
   admin?: {
     adminId: string;
     email: string;
@@ -24,8 +24,16 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
 
   const token = authHeader.slice(7);
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { adminId: string; email: string; role?: string };
-    req.admin = decoded;
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (typeof decoded === "string" || typeof decoded.adminId !== "string" || typeof decoded.email !== "string") {
+      res.status(401).json({ error: "Unauthorized", message: "Invalid or expired token" });
+      return;
+    }
+    req.admin = {
+      adminId: decoded.adminId,
+      email: decoded.email,
+      role: typeof decoded.role === "string" ? decoded.role : undefined,
+    };
     next();
   } catch {
     res.status(401).json({ error: "Unauthorized", message: "Invalid or expired token" });

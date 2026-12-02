@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { createTypedRouter } from "../lib/typed-router.js";
 import mongoose from "mongoose";
 import crypto from "node:crypto";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
@@ -18,7 +18,7 @@ import { HubUser } from "../db/models/hub-user.js";
 import { SubHub } from "../db/models/sub-hub.js";
 import { sendOrderConfirmed, sendOutForDelivery, sendOrderCancelled } from "../services/whatsapp.js";
 
-const router = Router();
+const router = createTypedRouter();
 router.use(requireAuth as any);
 router.use(loadScope as any);
 
@@ -1984,7 +1984,7 @@ router.post("/dispatch-by-qr", async (req: ScopedRequest, res) => {
       try {
         let dpPhone = "";
         try {
-          const dp = await HubUser.findById(String(req.admin.adminId), { phone: 1 }).lean();
+          const dp = await HubUser.findById(String(req.admin?.adminId ?? ""), { phone: 1 }).lean();
           dpPhone = String((dp as any)?.phone ?? "").trim();
         } catch (e) {
           req.log.warn({ err: e }, "[WhatsApp] Could not fetch delivery person phone for QR dispatch");

@@ -1,11 +1,11 @@
-import { Router, type IRouter } from "express";
+import { createTypedRouter } from "../lib/typed-router.js";
 import mongoose from "mongoose";
 import { SubHub } from "../db/models/sub-hub.js";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { loadScope, type ScopedRequest } from "../middlewares/scope.js";
 
-const router: IRouter = Router({ mergeParams: true });
+const router = createTypedRouter({ mergeParams: true });
 router.use(requireAuth as any);
 router.use(loadScope as any);
 
@@ -46,7 +46,7 @@ function normalizeIdList(values: any) {
       const raw = typeof value === "string" ? value : value?.$oid ? value.$oid : value?._id ? String(value._id) : "";
       return toId(raw);
     })
-    .filter(Boolean);
+    .filter((id): id is mongoose.Types.ObjectId => id !== null);
 }
 
 const PRODUCT_PREORDER_DAY_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
@@ -65,7 +65,7 @@ function normalizePreorderAvailability(raw: any): { value: any; error?: string }
     return { value: null, error: "Invalid preorder availability type" };
   }
 
-  const weekdays = Array.from(new Set(
+  const weekdays = Array.from(new Set<number>(
     (Array.isArray(raw.weekdays) ? raw.weekdays : [])
       .map((day: any) => Number(day))
       .filter((day: number) => Number.isInteger(day) && day >= 0 && day <= 6),

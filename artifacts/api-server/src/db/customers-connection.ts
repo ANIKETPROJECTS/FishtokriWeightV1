@@ -6,7 +6,11 @@ if (!process.env.MONGODB_URI) {
 
 const BASE_URI = process.env.MONGODB_URI;
 
-let customersConn: mongoose.Connection | null = null;
+type ConnectedCustomersConnection = mongoose.Connection & {
+  db: NonNullable<mongoose.Connection["db"]>;
+};
+
+let customersConn: ConnectedCustomersConnection | null = null;
 
 function buildUri(dbName: string): string {
   const url = new URL(BASE_URI);
@@ -14,9 +18,14 @@ function buildUri(dbName: string): string {
   return url.toString();
 }
 
-export async function getCustomersConnection(): Promise<mongoose.Connection> {
+export async function getCustomersConnection(): Promise<ConnectedCustomersConnection> {
   if (customersConn && customersConn.readyState === 1) return customersConn;
   const uri = buildUri("customers");
-  customersConn = await mongoose.createConnection(uri).asPromise();
+  const conn = await mongoose.createConnection(uri).asPromise();
+  if (!conn.db) {
+    await conn.close();
+    throw new Error('MongoDB connection for "customers" opened without a database handle.');
+  }
+  customersConn = conn as ConnectedCustomersConnection;
   return customersConn;
 }

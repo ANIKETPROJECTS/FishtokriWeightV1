@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { createTypedRouter } from "../lib/typed-router.js";
 import { mongoose } from "../db/index.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { SuperHub } from "../db/models/super-hub.js";
@@ -6,7 +6,7 @@ import { SubHub } from "../db/models/sub-hub.js";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
 import { denyIfNotMaster, loadScope, type ScopedRequest } from "../middlewares/scope.js";
 
-const router: IRouter = Router();
+const router = createTypedRouter();
 router.use(requireAuth as any);
 router.use(loadScope as any);
 
@@ -675,7 +675,8 @@ function isAdjustmentInScope(scope: ScopedRequest["scope"], adj: any): boolean {
   if (!scope || scope.isMaster) return true;
   const sub = String(adj.subHubId || "");
   const sup = String(adj.superHubId || "");
-  return (sub && scope.subHubIds.includes(sub)) || (sup && scope.superHubIds.includes(sup));
+  return (sub.length > 0 && scope.subHubIds.includes(sub)) ||
+    (sup.length > 0 && scope.superHubIds.includes(sup));
 }
 
 router.get("/stock-adjustments", async (req: ScopedRequest, res) => {
