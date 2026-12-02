@@ -301,7 +301,9 @@ async function validatePreorderTimeslot(input: {
   const subHub = await SubHub.findById(input.subHubId).lean();
   if (!subHub?.dbName) return { error: "The selected hub does not have a menu database." };
   const subHubDb = await getSubHubDbConnection(String(subHub.dbName));
-  const slot = await subHubDb.db.collection("timeslots").findOne({ _id: toId(String(input.timeslotId)) });
+  const timeslotObjectId = toId(String(input.timeslotId));
+  if (!timeslotObjectId) return { error: "The selected timeslot is invalid." };
+  const slot = await subHubDb.db.collection("timeslots").findOne({ _id: timeslotObjectId });
   if (!slot) return { error: "The selected timeslot no longer exists." };
   if (slot.isActive === false) return { error: "The selected timeslot is inactive." };
   if (!activeTimeslotDays(slot.activeDays).includes(dateDayOfWeek(input.deliveryDate))) {

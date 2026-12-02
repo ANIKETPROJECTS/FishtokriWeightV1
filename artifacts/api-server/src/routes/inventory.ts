@@ -560,7 +560,7 @@ router.get("/movements", async (req, res) => {
         .map((r: any) => {
           try { return new mongoose.Types.ObjectId(r.orderId); } catch { return null; }
         })
-        .filter(Boolean)
+        .filter((id): id is mongoose.Types.ObjectId => id !== null)
     )];
     let customerMap: Map<string, string> = new Map();
     if (orderIds.length > 0) {
@@ -698,7 +698,9 @@ router.post("/adjustments", async (req, res) => {
           cleanedWeight: it.cleanedWeight,
           yieldPercentage: it.yieldPercentage,
           shelfLifeCategory: it.shelfLifeCategory,
-          shelfLifeDays: SHELF_LIFE_DAYS[it.shelfLifeCategory],
+          shelfLifeDays: it.shelfLifeCategory === "A1" || it.shelfLifeCategory === "A2"
+            ? SHELF_LIFE_DAYS[it.shelfLifeCategory]
+            : undefined,
           expiryDate: it.expiryDate,
           receivedDate: it.receivedDate ?? date ?? now,
           notes: it.notes,
@@ -1298,7 +1300,7 @@ async function applyDelta(
         available,
         requestedQuantity: 0,
         canUsePosBuffer,
-        items: [],
+        items: [] as typeof it[],
       };
       group.requestedQuantity += requestedQuantity;
       group.canUsePosBuffer = group.canUsePosBuffer && canUsePosBuffer;

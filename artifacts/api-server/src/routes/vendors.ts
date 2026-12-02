@@ -875,12 +875,12 @@ router.post("/purchases/:id/receipts", async (req: ScopedRequest, res) => {
     const Purchase = getPurchaseModel();
     const Receipt = getReceiptModel();
     const purchase = await Purchase.findById(req.params.id);
-    if (!purchase) return res.status(404).json({ error: "NotFound", message: "Invoice not found" });
+    if (!purchase) { res.status(404).json({ error: "NotFound", message: "Invoice not found" }); return; }
     if (req.scope && !req.scope.isMaster) {
       const inSubScope = req.scope.subHubIds.includes(String((purchase as any).subHubId || ""));
       const inSuperScope = req.scope.superHubIds.includes(String((purchase as any).superHubId || ""));
       if (!inSubScope && !inSuperScope) {
-        return res.status(404).json({ error: "NotFound", message: "Invoice not found" });
+        res.status(404).json({ error: "NotFound", message: "Invoice not found" }); return;
       }
     }
 
@@ -1002,14 +1002,14 @@ router.delete("/receipts/:id", async (req: ScopedRequest, res) => {
     const Receipt = getReceiptModel();
     if (req.scope && !req.scope.isMaster) {
       const existing = await Receipt.findById(req.params.id);
-      if (!existing) return res.status(404).json({ error: "NotFound", message: "Receipt not found" });
+      if (!existing) { res.status(404).json({ error: "NotFound", message: "Receipt not found" }); return; }
       const scopedPurchaseIds = await loadScopedPurchaseIds(req.scope);
       if (!scopedPurchaseIds || !scopedPurchaseIds.has(String((existing as any).invoiceId || ""))) {
-        return res.status(404).json({ error: "NotFound", message: "Receipt not found" });
+        res.status(404).json({ error: "NotFound", message: "Receipt not found" }); return;
       }
     }
     const r = await Receipt.findByIdAndDelete(req.params.id);
-    if (!r) return res.status(404).json({ error: "NotFound", message: "Receipt not found" });
+    if (!r) { res.status(404).json({ error: "NotFound", message: "Receipt not found" }); return; }
     if ((r as any).bankPaymentId) {
       try {
         const BankPayment = getBankPaymentModel();
@@ -1044,7 +1044,7 @@ router.get("/:vendorId/statement", async (req: ScopedRequest, res) => {
     const { dateFrom, dateTo } = req.query as Record<string, string>;
 
     const vendor = await Vendor.findById(req.params.vendorId);
-    if (!vendor) return res.status(404).json({ error: "NotFound", message: "Vendor not found" });
+    if (!vendor) { res.status(404).json({ error: "NotFound", message: "Vendor not found" }); return; }
 
     const dateFilter: Record<string, any> = {};
     if (dateFrom) dateFilter.$gte = new Date(dateFrom);

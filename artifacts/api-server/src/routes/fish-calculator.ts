@@ -115,13 +115,13 @@ router.post("/calculate", requireAuth, async (req, res) => {
   try {
     const { buy_price_per_kg, wastage_percent, margin_percent } = req.body;
     if (!buy_price_per_kg || buy_price_per_kg <= 0) {
-      return res.status(422).json({ message: "buy_price_per_kg must be > 0" });
+      res.status(422).json({ message: "buy_price_per_kg must be > 0" }); return;
     }
     if (wastage_percent === undefined || wastage_percent < 0 || wastage_percent >= 100) {
-      return res.status(422).json({ message: "wastage_percent must be >= 0 and < 100" });
+      res.status(422).json({ message: "wastage_percent must be >= 0 and < 100" }); return;
     }
     if (margin_percent === undefined || margin_percent < 0) {
-      return res.status(422).json({ message: "margin_percent must be >= 0" });
+      res.status(422).json({ message: "margin_percent must be >= 0" }); return;
     }
     const cfg = await getOrCreateConfig();
     const result = computeSalePrice(buy_price_per_kg, wastage_percent, margin_percent, cfg.toObject());
@@ -151,11 +151,11 @@ router.post("/products", requireAuth, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name || !name.trim()) {
-      return res.status(422).json({ message: "name is required" });
+      res.status(422).json({ message: "name is required" }); return;
     }
     const existing = await FishRawProduct.findOne({ name: name.trim() });
     if (existing) {
-      return res.status(422).json({ message: "Product with this name already exists" });
+      res.status(422).json({ message: "Product with this name already exists" }); return;
     }
     const product = await FishRawProduct.create({ name: name.trim() });
     res.status(201).json({ id: product._id.toString(), name: product.name, created_at: product.created_at });
@@ -168,18 +168,18 @@ router.put("/products/:id", requireAuth, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name || !name.trim()) {
-      return res.status(422).json({ message: "name is required" });
+      res.status(422).json({ message: "name is required" }); return;
     }
     const existing = await FishRawProduct.findOne({ name: name.trim(), _id: { $ne: req.params.id } });
     if (existing) {
-      return res.status(422).json({ message: "Another product with this name already exists" });
+      res.status(422).json({ message: "Another product with this name already exists" }); return;
     }
     const product = await FishRawProduct.findByIdAndUpdate(
       req.params.id,
       { name: name.trim() },
       { new: true }
     );
-    if (!product) return res.status(404).json({ message: "Product not found" });
+    if (!product) { res.status(404).json({ message: "Product not found" }); return; }
     res.json({ id: product._id.toString(), name: product.name, created_at: product.created_at });
   } catch (e: any) {
     res.status(500).json({ message: e.message || "Failed to update product" });
@@ -189,7 +189,7 @@ router.put("/products/:id", requireAuth, async (req, res) => {
 router.delete("/products/:id", requireAuth, async (req, res) => {
   try {
     const product = await FishRawProduct.findByIdAndDelete(req.params.id);
-    if (!product) return res.status(404).json({ message: "Product not found" });
+    if (!product) { res.status(404).json({ message: "Product not found" }); return; }
     res.json({ ok: true });
   } catch (e: any) {
     res.status(500).json({ message: e.message || "Failed to delete product" });
@@ -211,7 +211,7 @@ router.post("/records", requireAuth, async (req, res) => {
     } = req.body;
 
     if (!record_date || record_date.length !== 10) {
-      return res.status(422).json({ message: "record_date must be YYYY-MM-DD" });
+      res.status(422).json({ message: "record_date must be YYYY-MM-DD" }); return;
     }
 
     const cfg = await getOrCreateConfig();
@@ -279,7 +279,7 @@ router.get("/records", requireAuth, async (req, res) => {
 router.patch("/records/:id", requireAuth, async (req, res) => {
   try {
     const record = await FishCalculatorRecord.findById(req.params.id);
-    if (!record) return res.status(404).json({ message: "Record not found" });
+    if (!record) { res.status(404).json({ message: "Record not found" }); return; }
 
     const {
       buy_price_per_kg,
@@ -322,7 +322,7 @@ router.patch("/records/:id", requireAuth, async (req, res) => {
 router.delete("/records/:id", requireAuth, async (req, res) => {
   try {
     const record = await FishCalculatorRecord.findByIdAndDelete(req.params.id);
-    if (!record) return res.status(404).json({ message: "Record not found" });
+    if (!record) { res.status(404).json({ message: "Record not found" }); return; }
     res.json({ status: "deleted", id: req.params.id });
   } catch (e: any) {
     res.status(500).json({ message: e.message || "Failed to delete record" });
