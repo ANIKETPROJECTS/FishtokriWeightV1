@@ -3058,7 +3058,6 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
                 <Label className="text-xs font-semibold text-gray-600">Short Code <span className="font-normal text-gray-400">(used as batch prefix &amp; POS search)</span></Label>
                 <Input value={shortCode} onChange={(e) => setShortCode(e.target.value.toUpperCase())} placeholder="e.g. CBB" className="h-9 font-mono uppercase" />
               </div>
-              <div className="space-y-1.5"><Label className="text-xs font-semibold text-gray-600">Description</Label><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe this product..." className="w-full text-sm px-3 py-2 rounded-lg border border-gray-200 focus:border-[#1A56DB] focus:ring-1 focus:ring-[#1A56DB]/30 outline-none resize-none h-16" /></div>
               <div className="space-y-1.5"><Label className="text-xs font-semibold text-gray-600">Category</Label>
                 <Popover open={categoryDropdownOpen} onOpenChange={setCategoryDropdownOpen}>
                   <PopoverTrigger asChild>
@@ -3332,10 +3331,6 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
                 </Select>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label className="text-xs font-semibold text-gray-600">Gross Weight</Label><Input value={grossWeight} onChange={(e) => setGrossWeight(e.target.value)} placeholder="e.g. 800 - 900 g" className="h-9" /></div>
-                <div className="space-y-1.5"><Label className="text-xs font-semibold text-gray-600">Net Weight</Label><Input value={netWeight} onChange={(e) => setNetWeight(e.target.value)} placeholder="e.g. 500 g" className="h-9" /></div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-gray-600">Stock (Qty)</Label>
                   <Input type="number" readOnly value={batchesTotal} className="h-9 bg-gray-50 text-gray-500 cursor-not-allowed" title="Derived from batches below" />
@@ -3495,30 +3490,6 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
                 ))}
               </div>
             )}
-          </section>
-
-          {/* ── RECIPES ────────────────────────────────────── */}
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Recipes ({recipes.length})</p>
-              <button
-                type="button"
-                onClick={() => setRecipes([...recipes, BLANK_RECIPE()])}
-                className="text-xs text-[#1A56DB] font-semibold flex items-center gap-1 hover:underline"
-              >
-                <Plus className="w-3 h-3" /> Add Recipe
-              </button>
-            </div>
-            {recipes.length === 0
-              ? <div className="text-center py-6 border border-dashed border-gray-200 rounded-xl text-gray-400 text-sm">No recipes yet. Click "Add Recipe" to include cooking instructions.</div>
-              : <div className="space-y-2">{recipes.map((r, i) => (
-                  <RecipeEditor
-                    key={i}
-                    recipe={r}
-                    onChange={(updated) => setRecipes(recipes.map((x, idx) => idx === i ? updated : x))}
-                    onRemove={() => setRecipes(recipes.filter((_, idx) => idx !== i))}
-                  />
-                ))}</div>}
           </section>
 
           {/* ── COUPONS ─────────────────────────────────────── */}
