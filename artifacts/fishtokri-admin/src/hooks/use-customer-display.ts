@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type CdPayload = {
+  items: { name: string; quantity: number; price: number; unit?: string }[];
+  subtotal: number;
+  total: number;
+  offers: { title: string; detail: string }[];
+  suggestions: { name: string; price: number; unit?: string; imageUrl?: string }[];
+};
+export type CdPayment = { status: string; paymentId?: string; message?: string };
+
+const KEY = "fishkaata_counter_token";
+const base = () => (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
+const auth = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("fishtokri_token") || ""}` });
+
+function getCounterToken(): string {
+  let t = localStorage.getItem(KEY);
+  if (!t || !/^[A-Za-z0-9_-]{16,64}$/.test(t)) {
+    const b = new Uint8Array(18);
+    crypto.getRandomValues(b);
+    t = btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    localStorage.setItem(KEY, t);
+  }
+  return t;
+}
+
+export function useCustomerDisplay(payload: CdPayload, active: boolean) {
+  const [token] = useState(getCounterToken);
+  const [payment, setPayment] = useState<CdPayment>({ status: "none" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(payload);
+  latest.current = payload;
+
+  const push = useCallback(async () => {
+    try {
+      const r = await fetch(`${base()}/${token}/push`, { method: "POST", headers: auth(), body: JSON.stringify(latest.current) });
+      if (r.ok) setPayment((await r.json()).payment ?? { status: "none" });
+    } catch { /* next heartbeat retries */ }
+  }, [token]);
+
+  const sig = JSON.stringify(payload);
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(push, 250);
+    return () => clearTimeout(t);
+  }, [sig, active, push]);
+
+  useEffect(() => {
+    if (!active) return;
+    const i = setInterval(push, 3000);
+    return () => clearInterval(i);
+  }, [active, push]);
+
+  // While a QR is pending, poll the server-verified state.
+  useEffect(() => {
+    if (payment.status !== "pending") return;
+    const i = setInterval(async () => {
+      try {
+        const r = await fetch(`${base()}/${token}/state`, { cache: "no-store" });
+        if (r.ok) { const d = await r.json(); setPayment(d.payment ?? { status: "none" }); }
+      } catch { /* retry */ }
+    }, 2000);
+    return () => clearInterval(i);
+  }, [payment.status, token]);
+
+  const requestQr = useCallback(async () => {
+    setBusy(true); setError("");
+    try {
+      await push();
+      const r = await fetch(`${base()}/${token}/qr`, { method: "POST", headers: auth(), body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "Could not create the payment QR");
+      setPayment(d);
+    } catch (e: any) { setError(e.message || "Could not create the payment QR"); }
+    finally { setBusy(false); }
+  }, [push, token]);
+
+  const cancelQr = useCallback(async () => {
+    setError("");
+    await fetch(`${base()}/${token}/cancel`, { method: "POST", headers: auth(), body: "{}" }).catch(() => {});
+    setPayment({ status: "none" });
+  }, [token]);
+
+  const screenUrl = `${window.location.origin}${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}/customer-display/${token}`;
+  return { token, payment, error, busy, requestQr, cancelQr, screenUrl };
+}

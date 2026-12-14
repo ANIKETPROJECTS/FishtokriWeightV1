@@ -21,6 +21,7 @@ import upiVariantsRouter from "./upi-variants";
 import paymentTypesRouter from "./payment-types";
 import fishCalculatorRouter from "./fish-calculator";
 import liveChatRouter from "./live-chat";
+import customerDisplayRouter from "./customer-display";
 
 const router: IRouter = Router();
 
@@ -46,5 +47,6 @@ router.use("/upi-variants", upiVariantsRouter as unknown as IRouter);
 router.use("/payment-types", paymentTypesRouter as unknown as IRouter);
 router.use("/fish-calculator", fishCalculatorRouter);
 router.use("/live-chat", liveChatRouter);
+router.use("/customer-display", customerDisplayRouter);
 
 export default router;

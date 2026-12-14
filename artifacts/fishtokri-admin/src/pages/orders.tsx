@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useCustomerDisplay } from "@/hooks/use-customer-display";
 import {
   Search, X, RefreshCw, ClipboardList, Clock, CheckCircle2, XCircle,
   Truck, Package, ChevronLeft, ChevronRight, Eye, MapPin,
@@ -2024,6 +2025,37 @@ export default function Orders() {
     [itemsSubtotal, couponDiscount, extraDiscountAmount, slotExtraCharge, effectiveDeliveryCharge]
   );
 
+  const customerDisplayPayload = useMemo(() => {
+    const items = [
+      ...orderItems
+        .filter((it) => it.name && Number(it.quantity) > 0)
+        .map((it) => ({ name: it.name, quantity: Number(it.quantity) || 0, price: Number(it.price) || 0, unit: it.unit || undefined })),
+      ...selectedProducts.map((p) => {
+        const weighed = getWeightPricing(p.unit).isWeightBased;
+        return weighed
+          ? { name: `${p.name} (${formatOrderWeight(p.quantity)})`, quantity: 1, price: orderProductAmount(p, p.quantity) }
+          : { name: p.name, quantity: Number(p.quantity) || 0, price: Number(p.price) || 0 };
+      }),
+    ];
+    const offers = activeCoupons
+      .filter((c) => (Number(c.minOrderAmount) || 0) > 0)
+      .slice(0, 3)
+      .map((c) => {
+        const min = Number(c.minOrderAmount) || 0;
+        const title = String(c.title || c.code || "Offer");
+        return itemsSubtotal >= min
+          ? { title, detail: "Unlocked - ask at the counter to apply this offer." }
+          : { title, detail: `Add \u20B9${Math.ceil(min - itemsSubtotal)} more to unlock this offer.` };
+      });
+    const inCart = new Set(selectedProducts.map((p) => String(p.productId)));
+    const suggestions = items.length === 0 ? [] : subHubProducts
+      .filter((p) => !inCart.has(String(p._id)) && Number(p.price) > 0 && stockOf(String(p._id)) > 0)
+      .slice(0, 4)
+      .map((p) => ({ name: String(p.name), price: Number(p.price), unit: p.unit || undefined, imageUrl: p.imageUrl || undefined }));
+    return { items, subtotal: itemsSubtotal, total: newOrderTotal, offers, suggestions };
+  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf]);
+  const customerDisplay = useCustomerDisplay(customerDisplayPayload, !editingOrderId);
+
   const paidTotal = useMemo(
     () => paymentEntries.reduce((s, p) => s + (Number(p.amount) || 0), 0),
     [paymentEntries]
@@ -2406,7 +2438,7 @@ export default function Orders() {
               ? (takeawayWalletAmount > 0 ? [{ mode: "wallet", amount: takeawayWalletAmount, reference: "" }] : [])
               : [
                   ...(takeawayWalletAmount > 0 ? [{ mode: "wallet", amount: takeawayWalletAmount, reference: "" }] : []),
-                  ...(takeawayRemaining > 0 ? [{ mode: mainPaymentMode || "cash", amount: takeawayRemaining, reference: "" }] : []),
+                  ...(takeawayRemaining > 0 ? [{ mode: mainPaymentMode || "cash", amount: takeawayRemaining, reference: mainPaymentMode === "upi" && customerDisplay.payment.status === "paid" ? (customerDisplay.payment.paymentId ?? "") : "" }] : []),
                 ])
           : paymentEntries
               .filter((p) => p.mode && Number(p.amount) > 0)
@@ -5473,6 +5505,32 @@ export default function Orders() {
                     );
                   })()}
                 </div>
+                {orderDeliveryType === "takeaway" && (
+                  <div className="mt-2 space-y-1.5" data-testid="panel-customer-screen">
+                    <button type="button" onClick={() => window.open(customerDisplay.screenUrl, "fishkaata-customer-screen")}
+                      className="w-full border-2 border-black bg-white px-2 py-1.5 text-[11px] font-semibold hover:bg-gray-50" data-testid="button-open-customer-screen">
+                      Open customer screen
+                    </button>
+                    {mainPaymentMode === "upi" && !takeawayUnpaid && newOrderTotal >= 1 && customerDisplay.payment.status === "none" && (
+                      <button type="button" disabled={customerDisplay.busy} onClick={customerDisplay.requestQr}
+                        className="w-full bg-[#1A56DB] px-2 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60" data-testid="button-show-qr">
+                        {customerDisplay.busy ? "Creating QR..." : "Show payment QR on customer screen"}
+                      </button>
+                    )}
+                    {customerDisplay.payment.status === "pending" && (
+                      <div className="flex items-center justify-between gap-2 border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800" data-testid="status-qr-pending">
+                        <span>Waiting for customer payment...</span>
+                        <button type="button" className="font-semibold underline" onClick={customerDisplay.cancelQr}>Cancel</button>
+                      </div>
+                    )}
+                    {customerDisplay.payment.status === "paid" && (
+                      <div className="border border-green-300 bg-green-50 px-2 py-1.5 text-[11px] font-semibold text-green-800" data-testid="status-qr-paid">
+                        Payment received{customerDisplay.payment.paymentId ? ` (${customerDisplay.payment.paymentId})` : ""}. Place the order to finish.
+                      </div>
+                    )}
+                    {customerDisplay.error && <p className="text-[11px] text-red-600">{customerDisplay.error}</p>}
+                  </div>
+                )}
                 {takeawayUnpaid && orderDeliveryType === "takeaway" && (() => {
                   const sameCustomer = editingOrderId && editingOrderCustomerId && String(chosenCustomer?.id) === editingOrderCustomerId;
                   const walletBal = (Number(chosenCustomer?.walletBalance) || 0) + (sameCustomer ? editingOrderWalletUsed : 0);
