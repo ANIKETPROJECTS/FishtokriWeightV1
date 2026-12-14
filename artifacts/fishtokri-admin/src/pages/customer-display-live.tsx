@@ -24,6 +24,7 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
           offers: d.offers ?? [], suggestions: d.suggestions ?? [],
           payment: { status: d.payment?.status === "none" ? "idle" : d.payment?.status, qrUrl: d.payment?.qrUrl, message: d.payment?.message, ...(d.payment?.qrLink ? { qrLink: d.payment.qrLink } : {}) } as any,
           connected: !!d.connected,
+          customer: d.customer,
         });
       } catch {
         if (!stop) setState((s) => ({ ...s, connected: false }));

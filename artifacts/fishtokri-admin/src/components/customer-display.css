@@ -82,3 +82,7 @@ position:relative;height:100dvh;background:var(--paper);color:var(--ink);font-fa
 .cd-card .cd-sug-p b{font-size:clamp(14px,1.3vw,18px)}.cd-card .cd-sug-p s{margin-left:2px}
 .cd-card .cd-sug-n{margin:6px 0 0;line-height:1.15}
 .cd-card img,.cd-card-ph{min-height:64px}
+
+.cd-cust{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;text-align:right}
+.cd-cust strong{font-size:clamp(18px,1.8vw,24px);font-weight:700}.cd-cust span{color:var(--muted);font-size:clamp(14px,1.3vw,18px)}
+.cd-cust em{font-style:normal;color:var(--coral);font-weight:700;font-size:clamp(14px,1.3vw,18px)}

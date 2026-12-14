@@ -2052,9 +2052,17 @@ export default function Orders() {
       .filter((p) => !inCart.has(String(p._id)) && Number(p.price) > 0 && stockOf(String(p._id)) > 0)
       .slice(0, 4)
       .map((p) => ({ name: String(p.name), price: Number(p.price), unit: p.unit || undefined, imageUrl: p.imageUrl || undefined }));
-    return { items, subtotal: itemsSubtotal, total: newOrderTotal, offers, suggestions };
-  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf]);
+    const customer = {
+      name: String(chosenCustomer?.name || newCustomer.name || "").trim(),
+      phone: String(chosenCustomer?.phone || newCustomer.phone || "").trim(),
+      orderId: "",
+    };
+    return { customer, items, subtotal: itemsSubtotal, total: newOrderTotal, offers, suggestions };
+  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone]);
   const customerDisplay = useCustomerDisplay(customerDisplayPayload, !editingOrderId);
+  useEffect(() => {
+    if (customerDisplay.payment.status === "pending" && (mainPaymentMode !== "upi" || takeawayUnpaid)) void customerDisplay.cancelQr();
+  }, [mainPaymentMode, takeawayUnpaid, customerDisplay.payment.status]);
   // Selecting UPI shows the payment QR on the customer screen automatically.
   const autoQrWanted = !editingOrderId && orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid && newOrderTotal >= 1 && customerDisplay.payment.status === "none" && !customerDisplay.error;
   useEffect(() => {
@@ -2472,7 +2480,15 @@ export default function Orders() {
       const activeEditingOrderId = editingOrderId || editIdFromUrl;
       const url = activeEditingOrderId ? `/api/orders/${activeEditingOrderId}` : "/api/orders";
       const method = activeEditingOrderId ? "PUT" : "POST";
-      await apiFetch(url, { method, body: stringifyRequestBody(payload) });
+      const savedOrder: any = await apiFetch(url, { method, body: stringifyRequestBody(payload) });
+      if (!activeEditingOrderId) {
+        const o = savedOrder?.order ?? savedOrder?.data ?? savedOrder;
+        customerDisplay.announce({
+          name: customerName,
+          phone,
+          orderId: o?.orderId ? displayOrderId(o.orderId, o, undefined) : "",
+        });
+      }
 
       // If a saved address was used and may have been edited, sync it back to the customer record
       if (customerId && orderDeliveryType === "delivery" && orderAddressMode === "saved" && selectedAddressIdx !== null && chosenCustomer) {

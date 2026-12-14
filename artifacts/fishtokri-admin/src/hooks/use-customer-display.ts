@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+export type CdCustomer = { name: string; phone: string; orderId: string };
 export type CdPayload = {
+  customer?: CdCustomer;
   items: { name: string; quantity: number; price: number; unit?: string }[];
   subtotal: number;
   total: number;
@@ -29,8 +31,11 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const [payment, setPayment] = useState<CdPayment>({ status: "none" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const latest = useRef(payload);
-  latest.current = payload;
+  const [placed, setPlaced] = useState<{ customer: CdCustomer; until: number } | null>(null);
+  const merged: CdPayload = placed && Date.now() < placed.until && payload.items.length === 0 ? { ...payload, customer: placed.customer } : payload;
+  const latest = useRef(merged);
+  latest.current = merged;
+  const announce = useCallback((customer: CdCustomer) => setPlaced({ customer, until: Date.now() + 20000 }), []);
 
   const push = useCallback(async () => {
     try {
@@ -39,7 +44,7 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     } catch { /* next heartbeat retries */ }
   }, [token]);
 
-  const sig = JSON.stringify(payload);
+  const sig = JSON.stringify(merged);
   useEffect(() => {
     if (!active) return;
     const t = setTimeout(push, 250);
@@ -83,5 +88,5 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   }, [token]);
 
   const screenUrl = `${window.location.origin}${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}/customer-display/${token}`;
-  return { token, payment, error, busy, requestQr, cancelQr, screenUrl };
+  return { announce, token, payment, error, busy, requestQr, cancelQr, screenUrl };
 }

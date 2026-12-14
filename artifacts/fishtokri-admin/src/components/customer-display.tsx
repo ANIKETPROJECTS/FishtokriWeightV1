@@ -12,6 +12,7 @@ export type CustomerDisplayState = {
   suggestions: CustomerDisplaySuggestion[];
   payment: CustomerDisplayPayment;
   connected: boolean;
+  customer?: { name: string; phone: string; orderId: string };
 };
 
 const SAMPLE_OFFERS: CustomerDisplayOffer[] = [
@@ -54,9 +55,13 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
           </span>
           <span className="cd-name">FishKaata</span>
         </div>
-        <span className={`cd-conn ${connected ? "on" : "off"}`} data-testid="status-connection">
-          <i />{connected ? "Live" : "Reconnecting"}
-        </span>
+        {(state.customer?.name || state.customer?.phone || state.customer?.orderId) && (
+          <div className="cd-cust" data-testid="panel-customer">
+            {state.customer?.name && <strong data-testid="text-customer-name">{state.customer.name}</strong>}
+            {state.customer?.phone && <span data-testid="text-customer-phone">{state.customer.phone}</span>}
+            {state.customer?.orderId && <em data-testid="text-order-id">Order {state.customer.orderId}</em>}
+          </div>
+        )}
       </header>
 
       {!connected && (

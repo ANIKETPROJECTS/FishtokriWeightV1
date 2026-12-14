@@ -83,7 +83,13 @@ router.post("/:token/push", requireAuth, (req, res) => {
     unit: i.unit ? String(i.unit).slice(0, 12) : undefined,
   }));
   const total = Math.max(0, num(b.total));
+  const c = b.customer ?? {};
   s.cart = {
+    customer: {
+      name: String(c.name ?? "").slice(0, 80),
+      phone: String(c.phone ?? "").replace(/[^\d+ ]/g, "").slice(0, 16),
+      orderId: String(c.orderId ?? "").slice(0, 32),
+    },
     items,
     subtotal: num(b.subtotal),
     total,
