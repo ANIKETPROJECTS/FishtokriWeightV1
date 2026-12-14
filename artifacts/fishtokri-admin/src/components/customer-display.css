@@ -61,3 +61,9 @@ position:relative;min-height:100dvh;background:var(--paper);color:var(--ink);fon
 @keyframes cdpop{from{transform:scale(.6);opacity:0}}
 @keyframes cddraw{to{stroke-dashoffset:0}}
 @keyframes cdswim{50%{transform:translateX(10px)}}
+
+.cd-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cd-card{border-radius:18px;background:#fff;border:1px solid var(--line);overflow:hidden;padding-bottom:12px}
+.cd-card img,.cd-card-ph{width:100%;height:110px;object-fit:cover;display:grid;place-items:center;font-size:52px;background:linear-gradient(135deg,#ffe3dc,#e3ecff)}
+.cd-card .cd-sug-n,.cd-card .cd-sug-p{padding:0 12px}.cd-card .cd-sug-n{margin-top:8px;font-size:18px}
+.cd-sug-p b{color:var(--sea);font-size:20px}.cd-sug-p s{margin-left:8px;color:#a0a4b5}

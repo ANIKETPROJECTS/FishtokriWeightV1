@@ -2055,6 +2055,13 @@ export default function Orders() {
     return { items, subtotal: itemsSubtotal, total: newOrderTotal, offers, suggestions };
   }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf]);
   const customerDisplay = useCustomerDisplay(customerDisplayPayload, !editingOrderId);
+  // Selecting UPI shows the payment QR on the customer screen automatically.
+  const autoQrWanted = !editingOrderId && orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid && newOrderTotal >= 1 && customerDisplay.payment.status === "none" && !customerDisplay.error;
+  useEffect(() => {
+    if (!autoQrWanted || customerDisplay.busy) return;
+    const t = setTimeout(() => { void customerDisplay.requestQr(); }, 1200);
+    return () => clearTimeout(t);
+  }, [autoQrWanted, newOrderTotal, customerDisplay.busy, customerDisplay.error]);
 
   const paidTotal = useMemo(
     () => paymentEntries.reduce((s, p) => s + (Number(p.amount) || 0), 0),
