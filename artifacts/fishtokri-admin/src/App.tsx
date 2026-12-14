@@ -43,6 +43,7 @@ import FishCalculatorYield from "@/pages/fish-calculator-yield";
 import FishCalculatorHistory from "@/pages/fish-calculator-history";
 import FishCalculatorConfig from "@/pages/fish-calculator-config";
 import LiveChat from "@/pages/live-chat";
+import CustomerDisplayPreview from "@/pages/customer-display-preview";
 import WaContacts from "@/pages/wa-contacts";
 import { Layout } from "@/components/layout";
 
@@ -149,6 +150,7 @@ function App() {
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
           <Switch>
+            <Route path="/customer-display" component={CustomerDisplayPreview} />
             <Route path="/" component={RoleSelect} />
             <Route path="/login" component={Login} />
             <Route path="/reset-admin-password" component={ResetAdminPassword} />
