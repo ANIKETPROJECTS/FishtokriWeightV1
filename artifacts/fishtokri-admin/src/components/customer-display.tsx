@@ -20,10 +20,10 @@ const SAMPLE_OFFERS: CustomerDisplayOffer[] = [
   { title: "Spend \u20B93,000, save \u20B9400", detail: "Our biggest saving of the day." },
 ];
 const SAMPLE_PRODUCTS: (CustomerDisplaySuggestion & { was?: number; emoji: string })[] = [
-  { name: "Fresh Pomfret", price: 899, was: 999, unit: "kg", emoji: "\uD83D\uDC1F" },
-  { name: "Tiger Prawns", price: 749, was: 849, unit: "kg", emoji: "\uD83E\uDD90" },
-  { name: "Surmai Steaks", price: 999, was: 1099, unit: "kg", emoji: "\uD83C\uDF63" },
-  { name: "Boneless Chicken", price: 349, was: 399, unit: "kg", emoji: "\uD83C\uDF57" },
+  { imageUrl: `${import.meta.env.BASE_URL}display/pomfret.jpg`, name: "Fresh Pomfret", price: 899, was: 999, unit: "kg", emoji: "\uD83D\uDC1F" },
+  { imageUrl: `${import.meta.env.BASE_URL}display/prawns.jpg`, name: "Tiger Prawns", price: 749, was: 849, unit: "kg", emoji: "\uD83E\uDD90" },
+  { imageUrl: `${import.meta.env.BASE_URL}display/surmai.jpg`, name: "Surmai Steaks", price: 999, was: 1099, unit: "kg", emoji: "\uD83C\uDF63" },
+  { imageUrl: `${import.meta.env.BASE_URL}display/chicken.jpg`, name: "Boneless Chicken", price: 349, was: 399, unit: "kg", emoji: "\uD83C\uDF57" },
 ];
 
 const inr = (n: number) =>
@@ -138,7 +138,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
                 </div>
                 <div className="cd-block">
                   <p className="cd-kicker">Offers today</p>
-                  {(offers.length > 0 ? offers : SAMPLE_OFFERS).map((o, i) => (
+                  {(offers.length > 0 ? offers : SAMPLE_OFFERS).slice(0, 2).map((o, i) => (
                     <div key={i} className="cd-offer" data-testid={`card-offer-${i}`}>
                       <strong>{o.title}</strong><span>{o.detail}</span>
                     </div>
