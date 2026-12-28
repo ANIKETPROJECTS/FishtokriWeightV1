@@ -2223,7 +2223,6 @@ export default function Orders() {
     const customer = {
       name: String(chosenCustomer?.name || newCustomer.name || "").trim(),
       phone: String(chosenCustomer?.phone || newCustomer.phone || "").trim(),
-      orderId: "",
     };
     const walletBalance = Number(chosenCustomer?.walletBalance) || 0;
     const walletApplied = useWallet ? Math.min(walletBalance, newOrderTotal) : 0;
@@ -2667,9 +2666,8 @@ export default function Orders() {
       const activeEditingOrderId = editingOrderId || editIdFromUrl;
       const url = activeEditingOrderId ? `/api/orders/${activeEditingOrderId}` : "/api/orders";
       const method = activeEditingOrderId ? "PUT" : "POST";
-      const savedOrder: any = await apiFetch(url, { method, body: stringifyRequestBody(payload) });
+      await apiFetch(url, { method, body: stringifyRequestBody(payload) });
       if (!activeEditingOrderId) {
-        const o = savedOrder?.order ?? savedOrder?.data ?? savedOrder;
         const upiPaidAtCheckout = orderDeliveryType === "takeaway"
           && mainPaymentMode === "upi"
           && !takeawayUnpaid
@@ -2677,7 +2675,6 @@ export default function Orders() {
         await customerDisplay.announce({
           name: customerName,
           phone,
-          orderId: o?.orderId ? displayOrderId(o.orderId, o, undefined) : "",
         }, upiPaidAtCheckout ? { amount: newOrderTotal } : undefined);
       }
 

@@ -22,7 +22,7 @@ export type CustomerDisplayState = {
   suggestions: CustomerDisplaySuggestion[];
   payment: CustomerDisplayPayment;
   connected: boolean;
-  customer?: { name: string; phone: string; orderId: string };
+  customer?: { name: string; phone: string };
 };
 
 const inr = (n: number) =>
@@ -44,7 +44,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
   const savings = Math.max(0, subtotal - total);
 
   return (
-    <div className="cd-root" data-testid="customer-display">
+    <div className={`cd-root${paid ? " cd-root-success" : ""}`} data-testid="customer-display">
       <div className="cd-wave" aria-hidden />
       <header className="cd-top">
         <div className="cd-brand">
@@ -53,11 +53,10 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
           </span>
           <span className="cd-name">FishKaata</span>
         </div>
-        {(state.customer?.name || state.customer?.phone || state.customer?.orderId) && (
+        {(state.customer?.name || state.customer?.phone) && (
           <div className="cd-cust" data-testid="panel-customer">
             {state.customer?.name && <strong data-testid="text-customer-name">{state.customer.name}</strong>}
             {state.customer?.phone && <span data-testid="text-customer-phone">{state.customer.phone}</span>}
-            {state.customer?.orderId && <em data-testid="text-order-id">Order {state.customer.orderId}</em>}
           </div>
         )}
       </header>

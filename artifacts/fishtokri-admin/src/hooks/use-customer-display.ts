@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type CdCustomer = { name: string; phone: string; orderId: string };
+export type CdCustomer = { name: string; phone: string };
 export type CdPayload = {
   customer?: CdCustomer;
   items: { name: string; quantity: number; price: number; unit?: string }[];

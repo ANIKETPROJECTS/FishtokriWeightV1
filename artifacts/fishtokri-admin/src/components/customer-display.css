@@ -58,6 +58,8 @@ position:relative;height:100dvh;background:var(--paper);color:var(--ink);font-fa
 .cd-qr-wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--sea);font-weight:600;font-size:18px}
 .cd-pulse{width:28px;height:28px;border-radius:50%;background:var(--coral);animation:cdp 1.2s infinite}
 .cd-success{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;animation:cdin .5s ease both}
+.cd-root-success{background:var(--paper)}
+.cd-root-success .cd-wave{display:none}
 .cd-success h1{font-size:clamp(36px,5vw,60px);font-weight:800;letter-spacing:-.02em}
 .cd-success-amt{font-size:clamp(44px,6vw,80px);font-weight:800;color:var(--sea)}
 .cd-check svg{width:140px;height:140px;fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
