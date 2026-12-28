@@ -4,6 +4,7 @@ import CustomerDisplay, { type CustomerDisplayState } from "@/components/custome
 const EMPTY: CustomerDisplayState = {
   items: [], subtotal: 0, total: 0, offers: [], suggestions: [], payment: { status: "idle" }, connected: true,
 };
+const STATE_POLL_MS = 1_000;
 const API_FAILURE_GRACE_MS = 15_000;
 const API_REQUEST_TIMEOUT_MS = 5_000;
 
@@ -57,7 +58,7 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
       }
     };
     tick();
-    const i = setInterval(tick, 500);
+    const i = setInterval(tick, STATE_POLL_MS);
     return () => { stop = true; clearInterval(i); };
   }, [token]);
   return <CustomerDisplay state={state} />;
