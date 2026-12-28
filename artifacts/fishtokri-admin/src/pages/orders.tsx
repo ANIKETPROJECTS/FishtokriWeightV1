@@ -2063,7 +2063,10 @@ export default function Orders() {
     const amountDue = usesUpi ? Math.max(0, newOrderTotal - walletApplied) : newOrderTotal;
     return { customer, items, subtotal: itemsSubtotal, total: newOrderTotal, amountDue, offers, suggestions };
   }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone, useWallet, orderDeliveryType, mainPaymentMode, takeawayUnpaid]);
-  const customerDisplay = useCustomerDisplay(customerDisplayPayload, !editingOrderId);
+  // Only the active new-order POS page owns the counter display. The Orders
+  // list shares this component and has an empty form state; pushing from there
+  // would incorrectly clear the live customer screen during navigation.
+  const customerDisplay = useCustomerDisplay(customerDisplayPayload, isCreatePage && !isEditPage && !editingOrderId);
   const manualUpiAwaitingConfirmation = !editingOrderId &&
     orderDeliveryType === "takeaway" &&
     mainPaymentMode === "upi" &&
