@@ -51,7 +51,10 @@ position:relative;height:100dvh;background:var(--paper);color:var(--ink);font-fa
 .cd-pay-title{font-size:clamp(20px,2.2vw,28px);font-weight:700;line-height:1.2;margin:-6px 0 8px}
 .cd-pay-amt{font-size:clamp(36px,4vw,52px);font-weight:800;margin-bottom:12px}
 .cd-qr{width:min(320px,70vw,36vh);aspect-ratio:1;background:#fffaf4;border-radius:20px;padding:16px;margin-bottom:16px}
-.cd-qr-image{padding:0;background-repeat:no-repeat;overflow:hidden}
+.cd-qr-image{padding:0;position:relative;overflow:hidden}
+.qr-crop-frame{position:relative;overflow:hidden}
+.qr-crop-image{position:absolute;display:block;max-width:none;height:auto}
+.qr-crop-message{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:#64748b;font-size:14px}
 .cd-qr-wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--sea);font-weight:600;font-size:18px}
 .cd-pulse{width:28px;height:28px;border-radius:50%;background:var(--coral);animation:cdp 1.2s infinite}
 .cd-success{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;animation:cdin .5s ease both}

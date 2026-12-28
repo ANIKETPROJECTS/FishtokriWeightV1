@@ -1,4 +1,5 @@
 import "./customer-display.css";
+import QrImageCrop from "@/components/qr-image-crop";
 
 export type CustomerDisplayItem = { name: string; quantity: number; price: number; unit?: string };
 export type CustomerDisplayOffer = { title: string; detail: string };
@@ -128,16 +129,13 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
                 <p className="cd-pay-title">Pay to FishTokri</p>
                 <p className="cd-pay-amt">{inr(Number(payment.amount) || Number(state.amountDue) || total)}</p>
                 {payment.qrUrl ? (
-                  <div
+                  <QrImageCrop
+                    src={payment.qrUrl}
+                    zoom={Number(payment.cropZoom) || 1}
+                    positionY={Number.isFinite(Number(payment.cropPositionY)) ? Number(payment.cropPositionY) : 50}
                     className="cd-qr cd-qr-image"
-                    role="img"
-                    aria-label="FishTokri UPI payment QR code"
-                    style={{
-                      backgroundImage: `url("${payment.qrUrl}")`,
-                      backgroundSize: `${Math.min(2.5, Math.max(1, Number(payment.cropZoom) || 1)) * 100}% auto`,
-                      backgroundPosition: `center ${Math.min(100, Math.max(0, Number.isFinite(Number(payment.cropPositionY)) ? Number(payment.cropPositionY) : 50))}%`,
-                    }}
-                    data-testid="img-payment-qr"
+                    label="FishKaata UPI payment QR code"
+                    testId="img-payment-qr"
                   />
                 ) : (
                   <div className="cd-qr cd-qr-wait"><span className="cd-pulse" />Preparing QR</div>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import CustomerDisplay, { type CustomerDisplayState } from "@/components/customer-display";
 
 const EMPTY: CustomerDisplayState = {
@@ -8,7 +7,6 @@ const EMPTY: CustomerDisplayState = {
 
 export default function CustomerDisplayLive({ token }: { token: string }) {
   const [state, setState] = useState<CustomerDisplayState>(EMPTY);
-  const [linkQr, setLinkQr] = useState<{ link: string; url: string } | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -32,7 +30,6 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
             cropPositionY: d.payment?.cropPositionY,
             amount: d.payment?.amount,
             message: d.payment?.message,
-            ...(d.payment?.qrLink ? { qrLink: d.payment.qrLink } : {}),
           } as any,
           connected: !!d.connected,
           customer: d.customer,
@@ -45,13 +42,5 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
     const i = setInterval(tick, 1000);
     return () => { stop = true; clearInterval(i); };
   }, [token]);
-
-  const link = (state.payment as any).qrLink as string | undefined;
-  useEffect(() => {
-    if (!link || linkQr?.link === link) return;
-    QRCode.toDataURL(link, { width: 480, margin: 1 }).then((url) => setLinkQr({ link, url })).catch(() => {});
-  }, [link, linkQr?.link]);
-
-  const payment = link && linkQr?.link === link ? { ...state.payment, qrUrl: linkQr.url } : state.payment;
-  return <CustomerDisplay state={{ ...state, payment }} />;
+  return <CustomerDisplay state={state} />;
 }

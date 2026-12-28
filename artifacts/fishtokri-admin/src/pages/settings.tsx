@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import QrImageCrop from "@/components/qr-image-crop";
 import { DEFAULT_INVOICE_HEADER, type InvoiceHeaderSettings } from "@/lib/invoice-header";
 
 type WeighingMode = "manual" | "automated";
@@ -97,6 +98,7 @@ export default function SettingsPage() {
   const [qrFilePreviewUrl, setQrFilePreviewUrl] = useState("");
   const [savingQr, setSavingQr] = useState(false);
   const [qrInputKey, setQrInputKey] = useState(0);
+  const [qrError, setQrError] = useState("");
 
   useEffect(() => {
     if (!qrFile) {
@@ -144,6 +146,7 @@ export default function SettingsPage() {
 
   const savePaymentQr = async () => {
     setSavingQr(true);
+    setQrError("");
     try {
       let data: any;
       if (qrFile) {
@@ -163,6 +166,7 @@ export default function SettingsPage() {
       setQrInputKey((current) => current + 1);
       toast({ title: "Payment QR saved", description: "The customer display will use this QR for UPI payments." });
     } catch (error: any) {
+      setQrError(error.message || "Could not save the QR image.");
       toast({ title: "Could not save payment QR", description: error.message, variant: "destructive" });
     } finally {
       setSavingQr(false);
@@ -172,6 +176,7 @@ export default function SettingsPage() {
   const removePaymentQr = async () => {
     if (!window.confirm("Remove the saved UPI QR? POS UPI payments will stop until you upload another one.")) return;
     setSavingQr(true);
+    setQrError("");
     try {
       const data = await api("/api/auth/master-admin/payment-qr", { method: "DELETE" });
       setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(data.paymentQr || {}) });
@@ -179,6 +184,7 @@ export default function SettingsPage() {
       setQrInputKey((current) => current + 1);
       toast({ title: "Payment QR removed", description: "Upload a QR before accepting UPI payments in POS." });
     } catch (error: any) {
+      setQrError(error.message || "Could not remove the saved QR.");
       toast({ title: "Could not remove payment QR", description: error.message, variant: "destructive" });
     } finally {
       setSavingQr(false);
@@ -368,6 +374,7 @@ export default function SettingsPage() {
                         return;
                       }
                       setQrFile(file);
+                      setQrError("");
                       if (file) {
                         const preview = new Image();
                         const temporaryUrl = URL.createObjectURL(file);
@@ -431,24 +438,14 @@ export default function SettingsPage() {
 
               <div className="space-y-2">
                 <p className="text-sm font-medium text-[#162B4D]">Customer-screen preview</p>
-                {(qrFilePreviewUrl || paymentQr.configured) ? (
-                  <div
-                    className="aspect-square w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
-                    role="img"
-                    aria-label="Preview of the cropped UPI QR"
-                    style={{
-                      backgroundImage: `url("${qrFilePreviewUrl || `${getBase()}/api/customer-display/payment-qr-image`}")`,
-                      backgroundRepeat: "no-repeat",
-                      backgroundSize: `${paymentQr.cropZoom * 100}% auto`,
-                      backgroundPosition: `center ${paymentQr.cropPositionY}%`,
-                    }}
-                    data-testid="preview-payment-qr"
-                  />
-                ) : (
-                  <div className="aspect-square w-full rounded-xl border border-dashed border-gray-300 bg-gray-50 grid place-items-center p-5 text-center text-sm text-gray-400">
-                    Upload a QR image to preview it here.
-                  </div>
-                )}
+                <QrImageCrop
+                  src={qrFilePreviewUrl || (paymentQr.configured ? `${getBase()}/api/customer-display/payment-qr-image` : "")}
+                  zoom={paymentQr.cropZoom}
+                  positionY={paymentQr.cropPositionY}
+                  className="aspect-square w-full rounded-xl border border-gray-200 bg-white shadow-sm"
+                  label="Preview of the cropped UPI QR"
+                  testId="preview-payment-qr"
+                />
               </div>
             </div>
 
@@ -473,6 +470,7 @@ export default function SettingsPage() {
                 </Button>
               </div>
             </div>
+            {qrError && <p role="alert" className="text-sm text-red-700" data-testid="text-payment-qr-error">{qrError}</p>}
           </section>
 
           <div className="flex justify-end">

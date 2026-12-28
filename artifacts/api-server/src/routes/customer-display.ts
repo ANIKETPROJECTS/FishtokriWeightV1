@@ -5,14 +5,13 @@ import { requireAuth } from "../middlewares/auth.js";
 import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 
 const router = Router();
-const appStorage = new AppStorageClient();
-const RZP = "https://api.razorpay.com/v1";
+let appStorage: AppStorageClient | null = null;
+const getAppStorage = () => appStorage ??= new AppStorageClient();
 const STALE_MS = 10_000;
 
 type Payment = {
   status: "none" | "pending" | "paid" | "failed";
-  kind?: "qr" | "link" | "manual";
-  rzpId?: string;
+  kind?: "manual";
   amount: number;
   qrUrl?: string;
   qrLink?: string;
@@ -30,32 +29,6 @@ type Session = {
 };
 const sessions = new Map<string, Session>();
 const NO_PAY = (): Payment => ({ status: "none", amount: 0, lastCheck: 0 });
-
-function authHeader() {
-  const id = process.env.RAZORPAY_KEY_ID;
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!id || !secret) return null;
-  return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
-}
-
-async function rzp(path: string, init?: RequestInit): Promise<{ ok: boolean; data: any }> {
-  const auth = authHeader();
-  if (!auth) return { ok: false, data: { error: { description: "Razorpay is not configured" } } };
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 10_000);
-  try {
-    const r = await fetch(`${RZP}${path}`, {
-      ...init,
-      headers: { Authorization: auth, "Content-Type": "application/json" },
-      signal: ctl.signal,
-    });
-    return { ok: r.ok, data: await r.json().catch(() => ({})) };
-  } catch (e: any) {
-    return { ok: false, data: { error: { description: e?.message ?? "Razorpay request failed" } } };
-  } finally {
-    clearTimeout(t);
-  }
-}
 
 function getOrCreate(token: string): Session {
   let s = sessions.get(token);
@@ -127,7 +100,6 @@ function publicPay(p: Payment) {
     kind: p.kind,
     amount: p.amount,
     qrUrl: p.qrUrl,
-    qrLink: p.qrLink,
     paymentId: p.paymentId,
     message: p.message,
     cropZoom: p.cropZoom,
@@ -182,41 +154,16 @@ router.post("/:token/cancel", requireAuth, async (req, res) => {
   if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
   const s = sessions.get(token);
   if (s) {
-    const p = s.payment;
-    if (p.status === "pending" && p.rzpId) {
-      void rzp(p.kind === "qr" ? `/payments/qr_codes/${p.rzpId}/close` : `/payment_links/${p.rzpId}/cancel`, { method: "POST" });
-    }
     s.payment = NO_PAY();
   }
   res.json({ ok: true });
 });
-
-async function verify(s: Session) {
-  const p = s.payment;
-  if (p.status !== "pending" || !p.rzpId) return;
-  if (Date.now() - p.lastCheck < 2000) return;
-  p.lastCheck = Date.now();
-  if (p.kind === "qr") {
-    const r = await rzp(`/payments/qr_codes/${p.rzpId}/payments?count=5`);
-    const items: any[] = r.ok ? r.data?.items ?? [] : [];
-    const hit = items.find((x) => ["captured", "authorized"].includes(x.status) && Number(x.amount) === Math.round(p.amount * 100));
-    if (hit) { p.status = "paid"; p.paymentId = hit.id; p.paidAt = Date.now(); }
-  } else {
-    const r = await rzp(`/payment_links/${p.rzpId}`);
-    if (r.ok && r.data?.status === "paid") {
-      p.status = "paid";
-      p.paymentId = r.data?.payments?.[0]?.payment_id;
-      p.paidAt = Date.now();
-    }
-  }
-}
 
 // Public (token is the secret): read state for the customer screen / POS polling
 router.get("/:token/state", async (req, res) => {
   const { token } = req.params;
   if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
   const s = getOrCreate(token);
-  try { await verify(s); } catch { /* retry next poll */ }
   res.set("Cache-Control", "no-store");
   res.json({ ...s.cart, payment: publicPay(s.payment), connected: Date.now() - s.lastPush < STALE_MS });
 });
@@ -227,14 +174,16 @@ router.get("/payment-qr-image", async (_req, res) => {
     const settings = await MasterAdminSettings.findOne({ key: "primary" }).select("paymentQr").lean();
     const paymentQr = (settings as any)?.paymentQr;
     if (!paymentQr?.objectName) return void res.status(404).json({ message: "No payment QR is configured." });
-    const downloaded = await appStorage.downloadAsBytes(paymentQr.objectName);
+    const downloaded = await getAppStorage().downloadAsBytes(paymentQr.objectName);
     if (!downloaded.ok) {
+      appStorage = null;
       return void res.status(503).json({ message: "Could not load the saved payment QR." });
     }
     res.set("Cache-Control", "no-store");
     res.set("Content-Type", paymentQr.contentType || "image/png");
     res.send(downloaded.value[0]);
   } catch {
+    appStorage = null;
     res.status(503).json({ message: "Could not load the saved payment QR." });
   }
 });

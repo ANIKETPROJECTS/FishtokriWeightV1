@@ -15,7 +15,8 @@ import { SuperHub } from "../db/models/super-hub.js";
 import { requireAuth, requireMasterAdmin, type AuthenticatedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
-const appStorage = new AppStorageClient();
+let appStorage: AppStorageClient | null = null;
+const getAppStorage = () => appStorage ??= new AppStorageClient();
 const paymentQrUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -24,7 +25,6 @@ const paymentQrUpload = multer({
     else cb(new Error("Upload a PNG, JPG, or WebP QR image."));
   },
 });
-const PAYMENT_QR_OBJECT_PREFIX = "fishkaata/settings/payment-qr";
 
 const LEGACY_ADMIN_EMAIL = "admin@fishtokri.com";
 const LEGACY_ADMIN_PASSWORD = "FishTokri@Admin2024";
@@ -339,9 +339,10 @@ router.post(
 
       const settings = await getMasterAdminSettings();
       const previousObjectName = settings.paymentQr?.objectName;
-      const objectName = `${PAYMENT_QR_OBJECT_PREFIX}-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.${imageType.extension}`;
-      const uploaded = await appStorage.uploadFromBytes(objectName, req.file.buffer);
+      const objectName = "qr";
+      const uploaded = await getAppStorage().uploadFromBytes(objectName, req.file.buffer);
       if (!uploaded.ok) {
+        appStorage = null;
         req.log.error({ err: uploaded.error }, "Could not store payment QR in App Storage");
         res.status(503).json({ error: "StorageUnavailable", message: "Could not store the QR image. Check App Storage setup and try again." });
         return;
@@ -354,11 +355,17 @@ router.post(
       } as any;
       await settings.save();
       if (previousObjectName && previousObjectName !== objectName) {
-        const deleted = await appStorage.delete(previousObjectName, { ignoreNotFound: true });
-        if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove the previous payment QR image");
+        try {
+          const deleted = await getAppStorage().delete(previousObjectName, { ignoreNotFound: true });
+          if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove the previous payment QR image");
+        } catch (err) {
+          appStorage = null;
+          req.log.warn({ err }, "Could not remove the previous payment QR image");
+        }
       }
       res.json({ paymentQr: publicSettings(settings).paymentQr });
     } catch (err: any) {
+      appStorage = null;
       req.log.error({ err }, "Could not save payment QR");
       res.status(503).json({ error: "StorageUnavailable", message: "Could not save the QR image. Check App Storage setup and try again." });
     }
@@ -394,8 +401,13 @@ router.delete("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin
     settings.paymentQr = undefined as any;
     await settings.save();
     if (objectName) {
-      const deleted = await appStorage.delete(objectName, { ignoreNotFound: true });
-      if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove payment QR from App Storage");
+      try {
+        const deleted = await getAppStorage().delete(objectName, { ignoreNotFound: true });
+        if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove payment QR from App Storage");
+      } catch (err) {
+        appStorage = null;
+        req.log.warn({ err }, "Could not remove payment QR from App Storage");
+      }
     }
     res.json({ paymentQr: publicSettings(settings).paymentQr });
   } catch (err: any) {

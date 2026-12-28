@@ -5582,11 +5582,7 @@ export default function Orders() {
                             type="button"
                             className="font-semibold underline disabled:opacity-50"
                             disabled={customerDisplay.busy}
-                            onClick={() => {
-                              if (window.confirm("Confirm you checked the successful UPI payment in your account?")) {
-                                void customerDisplay.confirmPayment();
-                              }
-                            }}
+                            onClick={() => void customerDisplay.confirmPayment()}
                             data-testid="button-confirm-upi-payment"
                           >
                             Confirm payment received
