@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Eye, EyeOff, Save, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Save, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { DEFAULT_INVOICE_HEADER, type InvoiceHeaderSettings } from "@/lib/invoice-header";
 
 type WeighingMode = "manual" | "automated";
+type PaymentQrSettings = { configured: boolean; cropZoom: number; cropPositionY: number };
+const DEFAULT_PAYMENT_QR: PaymentQrSettings = { configured: false, cropZoom: 1.48, cropPositionY: 25 };
 
 type Settings = {
   name: string;
@@ -15,6 +17,7 @@ type Settings = {
   hub: { id: string; name: string; location: string; superHubName: string } | null;
   invoiceHeader: InvoiceHeaderSettings;
   weighingMode: WeighingMode;
+  paymentQr: PaymentQrSettings;
 };
 
 function getToken() {
@@ -26,13 +29,14 @@ function getBase() {
 }
 
 async function api(path: string, options: RequestInit = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${getToken()}`);
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(`${getBase()}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getToken()}`,
-      ...(options.headers || {}),
-    },
+    headers,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.message || "Request failed");
@@ -88,12 +92,28 @@ export default function SettingsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [paymentQr, setPaymentQr] = useState<PaymentQrSettings>(DEFAULT_PAYMENT_QR);
+  const [qrFile, setQrFile] = useState<File | null>(null);
+  const [qrFilePreviewUrl, setQrFilePreviewUrl] = useState("");
+  const [savingQr, setSavingQr] = useState(false);
+  const [qrInputKey, setQrInputKey] = useState(0);
+
+  useEffect(() => {
+    if (!qrFile) {
+      setQrFilePreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(qrFile);
+    setQrFilePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [qrFile]);
 
   useEffect(() => {
     api("/api/auth/master-admin/settings")
       .then((data) => {
         const next = data.settings as Settings;
         setSettings(next);
+        setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(next.paymentQr || {}) });
         setForm((current) => ({
           ...current,
           hubName: next.hub?.name || "",
@@ -120,6 +140,49 @@ export default function SettingsPage() {
       ...current,
       invoiceHeader: { ...current.invoiceHeader, [field]: value },
     }));
+  };
+
+  const savePaymentQr = async () => {
+    setSavingQr(true);
+    try {
+      let data: any;
+      if (qrFile) {
+        const body = new FormData();
+        body.append("image", qrFile);
+        body.append("cropZoom", String(paymentQr.cropZoom));
+        body.append("cropPositionY", String(paymentQr.cropPositionY));
+        data = await api("/api/auth/master-admin/payment-qr", { method: "POST", body });
+      } else {
+        data = await api("/api/auth/master-admin/payment-qr", {
+          method: "PUT",
+          body: JSON.stringify({ cropZoom: paymentQr.cropZoom, cropPositionY: paymentQr.cropPositionY }),
+        });
+      }
+      setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(data.paymentQr || {}) });
+      setQrFile(null);
+      setQrInputKey((current) => current + 1);
+      toast({ title: "Payment QR saved", description: "The customer display will use this QR for UPI payments." });
+    } catch (error: any) {
+      toast({ title: "Could not save payment QR", description: error.message, variant: "destructive" });
+    } finally {
+      setSavingQr(false);
+    }
+  };
+
+  const removePaymentQr = async () => {
+    if (!window.confirm("Remove the saved UPI QR? POS UPI payments will stop until you upload another one.")) return;
+    setSavingQr(true);
+    try {
+      const data = await api("/api/auth/master-admin/payment-qr", { method: "DELETE" });
+      setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(data.paymentQr || {}) });
+      setQrFile(null);
+      setQrInputKey((current) => current + 1);
+      toast({ title: "Payment QR removed", description: "Upload a QR before accepting UPI payments in POS." });
+    } catch (error: any) {
+      toast({ title: "Could not remove payment QR", description: error.message, variant: "destructive" });
+    } finally {
+      setSavingQr(false);
+    }
   };
 
   const save = async (event: React.FormEvent) => {
@@ -275,6 +338,142 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+
+          <section className="border-t border-gray-100 pt-5 space-y-4" aria-labelledby="payment-qr-heading" data-testid="section-payment-qr">
+            <div>
+              <h3 id="payment-qr-heading" className="font-semibold text-[#162B4D]">Customer display UPI QR</h3>
+              <p className="text-sm text-gray-500 mt-1">
+                Upload the static UPI QR for POS payments. Adjust the crop to show only the scannable code; the cashier confirms payment after checking the UPI app.
+              </p>
+              <p className="text-xs text-amber-700 mt-1">
+                The customer’s UPI app may still show the bank-verified recipient name encoded in the QR.
+              </p>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_220px] items-start">
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="payment-qr-file">Upload QR image</Label>
+                  <Input
+                    key={qrInputKey}
+                    id="payment-qr-file"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={savingQr}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] || null;
+                      if (file && !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+                        toast({ title: "Unsupported image", description: "Choose a PNG, JPG, or WebP image.", variant: "destructive" });
+                        event.target.value = "";
+                        return;
+                      }
+                      setQrFile(file);
+                      if (file) {
+                        const preview = new Image();
+                        const temporaryUrl = URL.createObjectURL(file);
+                        preview.onload = () => {
+                          const portraitScreenshot = preview.naturalHeight / Math.max(1, preview.naturalWidth) > 1.15;
+                          setPaymentQr((current) => ({
+                            ...current,
+                            cropZoom: portraitScreenshot ? 1.48 : 1,
+                            cropPositionY: portraitScreenshot ? 25 : 50,
+                          }));
+                          URL.revokeObjectURL(temporaryUrl);
+                        };
+                        preview.onerror = () => URL.revokeObjectURL(temporaryUrl);
+                        preview.src = temporaryUrl;
+                      }
+                    }}
+                    data-testid="input-payment-qr"
+                  />
+                  <p className="text-xs text-gray-400">PNG, JPG, or WebP; maximum 5 MB.</p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <Label htmlFor="payment-qr-zoom">Crop zoom</Label>
+                    <span className="text-gray-500">{paymentQr.cropZoom.toFixed(2)}×</span>
+                  </div>
+                  <input
+                    id="payment-qr-zoom"
+                    type="range"
+                    min="1"
+                    max="2.5"
+                    step="0.05"
+                    value={paymentQr.cropZoom}
+                    onChange={(event) => setPaymentQr((current) => ({ ...current, cropZoom: Number(event.target.value) }))}
+                    disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                    className="w-full accent-[#1A56DB]"
+                    data-testid="range-payment-qr-zoom"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <Label htmlFor="payment-qr-position">Move crop up or down</Label>
+                    <span className="text-gray-500">{paymentQr.cropPositionY}%</span>
+                  </div>
+                  <input
+                    id="payment-qr-position"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={paymentQr.cropPositionY}
+                    onChange={(event) => setPaymentQr((current) => ({ ...current, cropPositionY: Number(event.target.value) }))}
+                    disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                    className="w-full accent-[#1A56DB]"
+                    data-testid="range-payment-qr-position"
+                  />
+                  <p className="text-xs text-gray-400">Keep the entire square code and its white border inside the preview.</p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-[#162B4D]">Customer-screen preview</p>
+                {(qrFilePreviewUrl || paymentQr.configured) ? (
+                  <div
+                    className="aspect-square w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+                    role="img"
+                    aria-label="Preview of the cropped UPI QR"
+                    style={{
+                      backgroundImage: `url("${qrFilePreviewUrl || `${getBase()}/api/customer-display/payment-qr-image`}")`,
+                      backgroundRepeat: "no-repeat",
+                      backgroundSize: `${paymentQr.cropZoom * 100}% auto`,
+                      backgroundPosition: `center ${paymentQr.cropPositionY}%`,
+                    }}
+                    data-testid="preview-payment-qr"
+                  />
+                ) : (
+                  <div className="aspect-square w-full rounded-xl border border-dashed border-gray-300 bg-gray-50 grid place-items-center p-5 text-center text-sm text-gray-400">
+                    Upload a QR image to preview it here.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-gray-500">
+                {paymentQr.configured ? "A saved UPI QR is active for POS." : "No UPI QR is saved yet."}
+              </p>
+              <div className="flex gap-2">
+                {paymentQr.configured && (
+                  <Button type="button" variant="outline" onClick={removePaymentQr} disabled={savingQr} data-testid="button-remove-payment-qr">
+                    <Trash2 className="mr-2 h-4 w-4" /> Remove QR
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={savePaymentQr}
+                  disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                  className="bg-[#1A56DB] hover:bg-[#1447B4]"
+                  data-testid="button-save-payment-qr"
+                >
+                  <Upload className="mr-2 h-4 w-4" /> {savingQr ? "Saving…" : qrFile ? "Upload and save QR" : "Save QR display"}
+                </Button>
+              </div>
+            </div>
+          </section>
 
           <div className="flex justify-end">
             <Button type="submit" disabled={saving} className="bg-[#1A56DB] hover:bg-[#1447B4]">

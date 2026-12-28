@@ -2057,14 +2057,24 @@ export default function Orders() {
       phone: String(chosenCustomer?.phone || newCustomer.phone || "").trim(),
       orderId: "",
     };
-    return { customer, items, subtotal: itemsSubtotal, total: newOrderTotal, offers, suggestions };
-  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone]);
+    const walletBalance = Number(chosenCustomer?.walletBalance) || 0;
+    const walletApplied = useWallet ? Math.min(walletBalance, newOrderTotal) : 0;
+    const usesUpi = orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid;
+    const amountDue = usesUpi ? Math.max(0, newOrderTotal - walletApplied) : newOrderTotal;
+    return { customer, items, subtotal: itemsSubtotal, total: newOrderTotal, amountDue, offers, suggestions };
+  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone, useWallet, orderDeliveryType, mainPaymentMode, takeawayUnpaid]);
   const customerDisplay = useCustomerDisplay(customerDisplayPayload, !editingOrderId);
+  const manualUpiAwaitingConfirmation = !editingOrderId &&
+    orderDeliveryType === "takeaway" &&
+    mainPaymentMode === "upi" &&
+    !takeawayUnpaid &&
+    customerDisplayPayload.amountDue > 0 &&
+    customerDisplay.payment.status !== "paid";
   useEffect(() => {
     if (customerDisplay.payment.status === "pending" && (mainPaymentMode !== "upi" || takeawayUnpaid)) void customerDisplay.cancelQr();
   }, [mainPaymentMode, takeawayUnpaid, customerDisplay.payment.status]);
   // Selecting UPI shows the payment QR on the customer screen automatically.
-  const autoQrWanted = !editingOrderId && orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid && newOrderTotal >= 1 && customerDisplay.payment.status === "none" && !customerDisplay.error;
+  const autoQrWanted = !editingOrderId && orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid && customerDisplayPayload.amountDue >= 1 && customerDisplay.payment.status === "none" && !customerDisplay.error;
   useEffect(() => {
     if (!autoQrWanted || customerDisplay.busy) return;
     const t = setTimeout(() => { void customerDisplay.requestQr(); }, 1200);
@@ -2158,6 +2168,14 @@ export default function Orders() {
   };
 
   const handleCreateOrder = async () => {
+    if (manualUpiAwaitingConfirmation) {
+      toast({
+        title: "Confirm UPI payment first",
+        description: "Check that the payment reached your UPI account, then confirm it beside the customer screen.",
+        variant: "destructive",
+      });
+      return;
+    }
     // Validate customer
     let customerName = "";
     let phone = "";
@@ -2439,10 +2457,26 @@ export default function Orders() {
         // (the Unpaid button is greyed out in the UI in that case, but the cashier may not
         // have switched off it yet, so the payload still reflects the true payment state).
         paymentStatus: orderDeliveryType === "takeaway"
-          ? (takeawayUnpaid ? (takeawayWalletAmount >= newOrderTotal && newOrderTotal > 0 ? "paid" : takeawayWalletAmount > 0 ? "partial" : "unpaid") : "paid")
+          ? (takeawayUnpaid
+              ? (takeawayWalletAmount >= newOrderTotal && newOrderTotal > 0 ? "paid" : takeawayWalletAmount > 0 ? "partial" : "unpaid")
+              : mainPaymentMode === "upi" && customerDisplayPayload.amountDue > 0
+                ? (customerDisplay.payment.status === "paid" ? "paid" : "unpaid")
+                : "paid")
           : paymentStatus,
-        paidAmount: orderDeliveryType === "takeaway" ? (takeawayUnpaid ? takeawayWalletAmount : newOrderTotal) : paidTotal,
-        dueAmount: orderDeliveryType === "takeaway" ? (takeawayUnpaid ? Math.max(0, newOrderTotal - takeawayWalletAmount) : 0) : undefined,
+        paidAmount: orderDeliveryType === "takeaway"
+          ? (takeawayUnpaid
+              ? takeawayWalletAmount
+              : mainPaymentMode === "upi" && customerDisplayPayload.amountDue > 0 && customerDisplay.payment.status !== "paid"
+                ? takeawayWalletAmount
+                : newOrderTotal)
+          : paidTotal,
+        dueAmount: orderDeliveryType === "takeaway"
+          ? (takeawayUnpaid
+              ? Math.max(0, newOrderTotal - takeawayWalletAmount)
+              : mainPaymentMode === "upi" && customerDisplayPayload.amountDue > 0 && customerDisplay.payment.status !== "paid"
+                ? customerDisplayPayload.amountDue
+                : 0)
+          : undefined,
         paymentMode: orderDeliveryType === "takeaway"
           ? (takeawayUnpaid
               ? (takeawayWalletAmount > 0 ? "wallet" : (mainPaymentMode || "cash"))
@@ -5541,9 +5575,24 @@ export default function Orders() {
                       </button>
                     )}
                     {customerDisplay.payment.status === "pending" && (
-                      <div className="flex items-center justify-between gap-2 border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800" data-testid="status-qr-pending">
-                        <span>Waiting for customer payment...</span>
-                        <button type="button" className="font-semibold underline" onClick={customerDisplay.cancelQr}>Cancel</button>
+                      <div className="space-y-1.5 border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800" data-testid="status-qr-pending">
+                        <span className="block">Ask the customer to scan, enter the amount, and show payment success.</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            className="font-semibold underline disabled:opacity-50"
+                            disabled={customerDisplay.busy}
+                            onClick={() => {
+                              if (window.confirm("Confirm you checked the successful UPI payment in your account?")) {
+                                void customerDisplay.confirmPayment();
+                              }
+                            }}
+                            data-testid="button-confirm-upi-payment"
+                          >
+                            Confirm payment received
+                          </button>
+                          <button type="button" className="font-semibold underline" onClick={customerDisplay.cancelQr}>Cancel</button>
+                        </div>
                       </div>
                     )}
                     {customerDisplay.payment.status === "paid" && (
@@ -5729,7 +5778,7 @@ export default function Orders() {
                 </div>
                 <Button
                   onClick={handleCreateOrder}
-                  disabled={creatingSaving || totalItemCount === 0}
+                  disabled={creatingSaving || totalItemCount === 0 || manualUpiAwaitingConfirmation}
                   className="w-full h-9 bg-[#F05B4E] hover:bg-[#d94a3e] text-white font-bold text-sm rounded-xl gap-2 disabled:opacity-50"
                 >
                   {(() => {

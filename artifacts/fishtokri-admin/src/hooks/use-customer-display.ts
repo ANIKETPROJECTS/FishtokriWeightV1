@@ -6,14 +6,33 @@ export type CdPayload = {
   items: { name: string; quantity: number; price: number; unit?: string }[];
   subtotal: number;
   total: number;
+  amountDue?: number;
   offers: { title: string; detail: string }[];
   suggestions: { name: string; price: number; unit?: string; imageUrl?: string }[];
 };
-export type CdPayment = { status: string; paymentId?: string; message?: string };
+export type CdPayment = {
+  status: string;
+  kind?: string;
+  qrUrl?: string;
+  cropZoom?: number;
+  cropPositionY?: number;
+  amount?: number;
+  paymentId?: string;
+  message?: string;
+};
 
 const KEY = "fishkaata_counter_token";
 const base = () => (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
 const auth = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("fishtokri_token") || ""}` });
+const resolveImageUrl = (url?: string) => {
+  if (!url || /^https?:\/\//.test(url)) return url;
+  const basePath = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+  return `${basePath}${url.startsWith("/") ? url : `/${url}`}`;
+};
+const normalizePayment = (payment: any): CdPayment => ({
+  ...payment,
+  qrUrl: resolveImageUrl(payment?.qrUrl),
+});
 
 function getCounterToken(): string {
   let t = localStorage.getItem(KEY);
@@ -40,7 +59,7 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const push = useCallback(async () => {
     try {
       const r = await fetch(`${base()}/${token}/push`, { method: "POST", headers: auth(), body: JSON.stringify(latest.current) });
-      if (r.ok) setPayment((await r.json()).payment ?? { status: "none" });
+      if (r.ok) setPayment(normalizePayment((await r.json()).payment ?? { status: "none" }));
     } catch { /* next heartbeat retries */ }
   }, [token]);
 
@@ -63,7 +82,7 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     const i = setInterval(async () => {
       try {
         const r = await fetch(`${base()}/${token}/state`, { cache: "no-store" });
-        if (r.ok) { const d = await r.json(); setPayment(d.payment ?? { status: "none" }); }
+        if (r.ok) { const d = await r.json(); setPayment(normalizePayment(d.payment ?? { status: "none" })); }
       } catch { /* retry */ }
     }, 2000);
     return () => clearInterval(i);
@@ -76,10 +95,25 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
       const r = await fetch(`${base()}/${token}/qr`, { method: "POST", headers: auth(), body: "{}" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || "Could not create the payment QR");
-      setPayment(d);
+      setPayment(normalizePayment(d));
     } catch (e: any) { setError(e.message || "Could not create the payment QR"); }
     finally { setBusy(false); }
   }, [push, token]);
+
+  const confirmPayment = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch(`${base()}/${token}/confirm`, { method: "POST", headers: auth(), body: "{}" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "Could not confirm payment");
+      setPayment(normalizePayment(d));
+    } catch (e: any) {
+      setError(e.message || "Could not confirm payment");
+    } finally {
+      setBusy(false);
+    }
+  }, [token]);
 
   const cancelQr = useCallback(async () => {
     setError("");
@@ -88,5 +122,5 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   }, [token]);
 
   const screenUrl = `${window.location.origin}${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}/customer-display/${token}`;
-  return { announce, token, payment, error, busy, requestQr, cancelQr, screenUrl };
+  return { announce, token, payment, error, busy, requestQr, confirmPayment, cancelQr, screenUrl };
 }

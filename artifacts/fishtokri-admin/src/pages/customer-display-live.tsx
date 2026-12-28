@@ -20,9 +20,20 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
         const d = await r.json();
         if (stop) return;
         setState({
-          items: d.items ?? [], subtotal: d.subtotal ?? 0, total: d.total ?? 0,
+          items: d.items ?? [], subtotal: d.subtotal ?? 0, total: d.total ?? 0, amountDue: d.amountDue,
           offers: d.offers ?? [], suggestions: d.suggestions ?? [],
-          payment: { status: d.payment?.status === "none" ? "idle" : d.payment?.status, qrUrl: d.payment?.qrUrl, message: d.payment?.message, ...(d.payment?.qrLink ? { qrLink: d.payment.qrLink } : {}) } as any,
+          payment: {
+            status: d.payment?.status === "none" ? "idle" : d.payment?.status,
+            kind: d.payment?.kind,
+            qrUrl: d.payment?.qrUrl
+              ? `${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}${String(d.payment.qrUrl).startsWith("/") ? d.payment.qrUrl : `/${d.payment.qrUrl}`}`
+              : undefined,
+            cropZoom: d.payment?.cropZoom,
+            cropPositionY: d.payment?.cropPositionY,
+            amount: d.payment?.amount,
+            message: d.payment?.message,
+            ...(d.payment?.qrLink ? { qrLink: d.payment.qrLink } : {}),
+          } as any,
           connected: !!d.connected,
           customer: d.customer,
         });

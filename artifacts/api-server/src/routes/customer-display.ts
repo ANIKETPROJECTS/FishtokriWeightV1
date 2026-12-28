@@ -1,20 +1,25 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
+import { Client as AppStorageClient } from "@replit/object-storage";
 import { requireAuth } from "../middlewares/auth.js";
+import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 
 const router = Router();
+const appStorage = new AppStorageClient();
 const RZP = "https://api.razorpay.com/v1";
 const STALE_MS = 10_000;
 
 type Payment = {
   status: "none" | "pending" | "paid" | "failed";
-  kind?: "qr" | "link";
+  kind?: "qr" | "link" | "manual";
   rzpId?: string;
   amount: number;
   qrUrl?: string;
   qrLink?: string;
   paymentId?: string;
   message?: string;
+  cropZoom?: number;
+  cropPositionY?: number;
   paidAt?: number;
   lastCheck: number;
 };
@@ -93,6 +98,7 @@ router.post("/:token/push", requireAuth, (req, res) => {
     items,
     subtotal: num(b.subtotal),
     total,
+    amountDue: b.amountDue === undefined ? total : Math.max(0, num(b.amountDue)),
     offers: (Array.isArray(b.offers) ? b.offers : []).slice(0, 5).map((o: any) => ({
       title: String(o.title ?? "").slice(0, 100), detail: String(o.detail ?? "").slice(0, 200),
     })),
@@ -104,7 +110,7 @@ router.post("/:token/push", requireAuth, (req, res) => {
   };
   s.lastPush = Date.now();
   const p = s.payment;
-  if (p.status === "pending" && Math.round(total * 100) !== Math.round(p.amount * 100)) {
+  if (p.status === "pending" && Math.round(Number(s.cart.amountDue ?? total) * 100) !== Math.round(p.amount * 100)) {
     s.payment = NO_PAY(); // bill changed; QR no longer valid
   }
   if (p.status === "paid") {
@@ -116,48 +122,58 @@ router.post("/:token/push", requireAuth, (req, res) => {
 });
 
 function publicPay(p: Payment) {
-  return { status: p.status, qrUrl: p.qrUrl, qrLink: p.qrLink, paymentId: p.paymentId, message: p.message };
+  return {
+    status: p.status,
+    kind: p.kind,
+    amount: p.amount,
+    qrUrl: p.qrUrl,
+    qrLink: p.qrLink,
+    paymentId: p.paymentId,
+    message: p.message,
+    cropZoom: p.cropZoom,
+    cropPositionY: p.cropPositionY,
+  };
 }
 
-// POS: create QR for the current total
+// POS: show the saved UPI QR for the current total; cashier confirms receipt manually.
 router.post("/:token/qr", requireAuth, async (req, res) => {
   const { token } = req.params;
   if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
   const s = getOrCreate(token);
-  const total = Math.round(Number(s.cart.total) * 100) / 100;
+  const total = Math.round(Number(s.cart.amountDue ?? s.cart.total) * 100) / 100;
   if (!(total >= 1)) return void res.status(400).json({ message: "Add items to the bill first (minimum ₹1)." });
-  if (!authHeader()) return void res.status(503).json({ message: "Razorpay keys are not configured." });
+  const settings = await MasterAdminSettings.findOne({ key: "primary" }).select("paymentQr").lean();
+  const paymentQr = (settings as any)?.paymentQr;
+  if (!paymentQr?.objectName) {
+    return void res.status(409).json({ message: "Upload a UPI QR in Hub Settings before accepting UPI payments." });
+  }
   if (s.payment.status === "pending" && Math.round(s.payment.amount * 100) === Math.round(total * 100)) {
     return void res.json(publicPay(s.payment));
   }
-  const paise = Math.round(total * 100);
-  const stamp = new Date().toISOString();
-  const qr = await rzp("/payments/qr_codes", {
-    method: "POST",
-    body: JSON.stringify({
-      type: "upi_qr", name: "FishKaata counter", usage: "single_use", fixed_amount: true,
-      payment_amount: paise, description: "FishKaata counter bill",
-      close_by: Math.floor(Date.now() / 1000) + 15 * 60, notes: { source: "pos_customer_display", at: stamp },
-    }),
-  });
-  if (qr.ok && qr.data?.id && qr.data?.image_url) {
-    s.payment = { status: "pending", kind: "qr", rzpId: qr.data.id, amount: total, qrUrl: qr.data.image_url, lastCheck: 0 };
-    return void res.json(publicPay(s.payment));
+  s.payment = {
+    status: "pending",
+    kind: "manual",
+    amount: total,
+    qrUrl: "/api/customer-display/payment-qr-image",
+    message: "Enter the amount shown in your UPI app, then show the success screen to the cashier.",
+    cropZoom: Number(paymentQr.cropZoom) || 1.48,
+    cropPositionY: Number.isFinite(Number(paymentQr.cropPositionY)) ? Number(paymentQr.cropPositionY) : 25,
+    lastCheck: 0,
+  };
+  return void res.json(publicPay(s.payment));
+});
+
+router.post("/:token/confirm", requireAuth, (req, res) => {
+  const { token } = req.params;
+  if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
+  const s = sessions.get(token);
+  if (!s || s.payment.status !== "pending" || s.payment.kind !== "manual") {
+    return void res.status(409).json({ message: "There is no pending uploaded-QR payment to confirm." });
   }
-  const link = await rzp("/payment_links", {
-    method: "POST",
-    body: JSON.stringify({
-      amount: paise, currency: "INR", accept_partial: false, description: "FishKaata counter bill",
-      notify: { sms: false, email: false }, reminder_enable: false,
-      expire_by: Math.floor(Date.now() / 1000) + 20 * 60, notes: { source: "pos_customer_display" },
-    }),
-  });
-  if (link.ok && link.data?.id && link.data?.short_url) {
-    s.payment = { status: "pending", kind: "link", rzpId: link.data.id, amount: total, qrLink: link.data.short_url, lastCheck: 0 };
-    return void res.json(publicPay(s.payment));
-  }
-  const reason = link.data?.error?.description || qr.data?.error?.description || "Could not create payment QR";
-  res.status(502).json({ message: String(reason) });
+  s.payment.status = "paid";
+  s.payment.paidAt = Date.now();
+  s.payment.message = "Payment received. Thank you for shopping at FishKaata.";
+  res.json(publicPay(s.payment));
 });
 
 // POS: cancel the pending payment / reset
@@ -203,6 +219,24 @@ router.get("/:token/state", async (req, res) => {
   try { await verify(s); } catch { /* retry next poll */ }
   res.set("Cache-Control", "no-store");
   res.json({ ...s.cart, payment: publicPay(s.payment), connected: Date.now() - s.lastPush < STALE_MS });
+});
+
+// Public image endpoint: the QR is intentionally shown to customers on the counter display.
+router.get("/payment-qr-image", async (_req, res) => {
+  try {
+    const settings = await MasterAdminSettings.findOne({ key: "primary" }).select("paymentQr").lean();
+    const paymentQr = (settings as any)?.paymentQr;
+    if (!paymentQr?.objectName) return void res.status(404).json({ message: "No payment QR is configured." });
+    const downloaded = await appStorage.downloadAsBytes(paymentQr.objectName);
+    if (!downloaded.ok) {
+      return void res.status(503).json({ message: "Could not load the saved payment QR." });
+    }
+    res.set("Cache-Control", "no-store");
+    res.set("Content-Type", paymentQr.contentType || "image/png");
+    res.send(downloaded.value[0]);
+  } catch {
+    res.status(503).json({ message: "Could not load the saved payment QR." });
+  }
 });
 
 router.get("/new-token", requireAuth, (_req, res) => {

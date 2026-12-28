@@ -11,6 +11,16 @@ const invoiceHeaderSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const paymentQrSchema = new mongoose.Schema(
+  {
+    objectName: { type: String, trim: true, default: "" },
+    contentType: { type: String, enum: ["image/png", "image/jpeg", "image/webp"], default: "image/png" },
+    cropZoom: { type: Number, min: 1, max: 2.5, default: 1.48 },
+    cropPositionY: { type: Number, min: 0, max: 100, default: 25 },
+  },
+  { _id: false },
+);
+
 const masterAdminSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, unique: true, required: true, default: "primary" },
@@ -20,6 +30,7 @@ const masterAdminSettingsSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     invoiceHeader: { type: invoiceHeaderSchema, default: () => ({}) },
     weighingMode: { type: String, enum: ["manual", "automated"], default: "manual" },
+    paymentQr: { type: paymentQrSchema, default: () => ({}) },
   },
   { timestamps: true }
 );

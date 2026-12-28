@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
+import multer from "multer";
+import { Client as AppStorageClient } from "@replit/object-storage";
 import { z } from "zod";
 import { HubUser } from "../db/models/hub-user.js";
 import { PasswordResetRequest } from "../db/models/password-reset-request.js";
@@ -13,6 +15,16 @@ import { SuperHub } from "../db/models/super-hub.js";
 import { requireAuth, requireMasterAdmin, type AuthenticatedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
+const appStorage = new AppStorageClient();
+const paymentQrUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (["image/png", "image/jpeg", "image/webp"].includes(file.mimetype)) cb(null, true);
+    else cb(new Error("Upload a PNG, JPG, or WebP QR image."));
+  },
+});
+const PAYMENT_QR_OBJECT_PREFIX = "fishkaata/settings/payment-qr";
 
 const LEGACY_ADMIN_EMAIL = "admin@fishtokri.com";
 const LEGACY_ADMIN_PASSWORD = "FishTokri@Admin2024";
@@ -52,6 +64,15 @@ async function getMasterAdminSettings() {
 }
 
 function publicSettings(settings: any) {
+  const paymentQr = settings.paymentQr?.objectName
+    ? {
+        configured: true,
+        cropZoom: Number(settings.paymentQr.cropZoom) || 1.48,
+        cropPositionY: Number.isFinite(Number(settings.paymentQr.cropPositionY))
+          ? Number(settings.paymentQr.cropPositionY)
+          : 25,
+      }
+    : { configured: false, cropZoom: 1.48, cropPositionY: 25 };
   return {
     name: settings.name,
     email: settings.email,
@@ -62,7 +83,29 @@ function publicSettings(settings: any) {
       ...(settings.invoiceHeader?.toObject?.() ?? settings.invoiceHeader ?? {}),
     },
     weighingMode: settings.weighingMode === "automated" ? "automated" : "manual",
+    paymentQr,
   };
+}
+
+function detectPaymentQrType(buffer: Buffer): { contentType: "image/png" | "image/jpeg" | "image/webp"; extension: string } | null {
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { contentType: "image/png", extension: "png" };
+  }
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { contentType: "image/jpeg", extension: "jpg" };
+  }
+  if (buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP") {
+    return { contentType: "image/webp", extension: "webp" };
+  }
+  return null;
+}
+
+function paymentQrCrop(body: any) {
+  const cropZoom = Number(body?.cropZoom);
+  const cropPositionY = Number(body?.cropPositionY);
+  if (!Number.isFinite(cropZoom) || cropZoom < 1 || cropZoom > 2.5) return null;
+  if (!Number.isFinite(cropPositionY) || cropPositionY < 0 || cropPositionY > 100) return null;
+  return { cropZoom, cropPositionY };
 }
 
 async function getPrimaryHub() {
@@ -269,6 +312,95 @@ router.put("/master-admin/settings", requireAuth as any, requireMasterAdmin as a
     });
   } catch {
     res.status(500).json({ error: "InternalError", message: "Could not save settings" });
+  }
+});
+
+router.post(
+  "/master-admin/payment-qr",
+  requireAuth as any,
+  requireMasterAdmin as any,
+  paymentQrUpload.single("image"),
+  async (req, res) => {
+    try {
+      const crop = paymentQrCrop(req.body);
+      if (!crop) {
+        res.status(400).json({ error: "ValidationError", message: "Adjust the QR crop and try again." });
+        return;
+      }
+      if (!req.file) {
+        res.status(400).json({ error: "ValidationError", message: "Choose a QR image to upload." });
+        return;
+      }
+      const imageType = detectPaymentQrType(req.file.buffer);
+      if (!imageType) {
+        res.status(400).json({ error: "ValidationError", message: "The file must be a valid PNG, JPG, or WebP image." });
+        return;
+      }
+
+      const settings = await getMasterAdminSettings();
+      const previousObjectName = settings.paymentQr?.objectName;
+      const objectName = `${PAYMENT_QR_OBJECT_PREFIX}-${Date.now()}-${crypto.randomBytes(5).toString("hex")}.${imageType.extension}`;
+      const uploaded = await appStorage.uploadFromBytes(objectName, req.file.buffer);
+      if (!uploaded.ok) {
+        req.log.error({ err: uploaded.error }, "Could not store payment QR in App Storage");
+        res.status(503).json({ error: "StorageUnavailable", message: "Could not store the QR image. Check App Storage setup and try again." });
+        return;
+      }
+
+      settings.paymentQr = {
+        objectName,
+        contentType: imageType.contentType,
+        ...crop,
+      } as any;
+      await settings.save();
+      if (previousObjectName && previousObjectName !== objectName) {
+        const deleted = await appStorage.delete(previousObjectName, { ignoreNotFound: true });
+        if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove the previous payment QR image");
+      }
+      res.json({ paymentQr: publicSettings(settings).paymentQr });
+    } catch (err: any) {
+      req.log.error({ err }, "Could not save payment QR");
+      res.status(503).json({ error: "StorageUnavailable", message: "Could not save the QR image. Check App Storage setup and try again." });
+    }
+  },
+);
+
+router.put("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin as any, async (req, res) => {
+  const crop = paymentQrCrop(req.body);
+  if (!crop) {
+    res.status(400).json({ error: "ValidationError", message: "Adjust the QR crop and try again." });
+    return;
+  }
+  try {
+    const settings = await getMasterAdminSettings();
+    if (!settings.paymentQr?.objectName) {
+      res.status(409).json({ error: "NotConfigured", message: "Upload a QR image first." });
+      return;
+    }
+    settings.paymentQr.cropZoom = crop.cropZoom;
+    settings.paymentQr.cropPositionY = crop.cropPositionY;
+    await settings.save();
+    res.json({ paymentQr: publicSettings(settings).paymentQr });
+  } catch (err: any) {
+    req.log.error({ err }, "Could not save payment QR crop");
+    res.status(500).json({ error: "InternalError", message: "Could not save the QR display settings." });
+  }
+});
+
+router.delete("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin as any, async (req, res) => {
+  try {
+    const settings = await getMasterAdminSettings();
+    const objectName = settings.paymentQr?.objectName;
+    settings.paymentQr = undefined as any;
+    await settings.save();
+    if (objectName) {
+      const deleted = await appStorage.delete(objectName, { ignoreNotFound: true });
+      if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove payment QR from App Storage");
+    }
+    res.json({ paymentQr: publicSettings(settings).paymentQr });
+  } catch (err: any) {
+    req.log.error({ err }, "Could not remove payment QR");
+    res.status(500).json({ error: "InternalError", message: "Could not remove the saved QR image." });
   }
 });
 

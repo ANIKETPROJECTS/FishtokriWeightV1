@@ -3,11 +3,20 @@ import "./customer-display.css";
 export type CustomerDisplayItem = { name: string; quantity: number; price: number; unit?: string };
 export type CustomerDisplayOffer = { title: string; detail: string };
 export type CustomerDisplaySuggestion = { name: string; price: number; unit?: string; imageUrl?: string };
-export type CustomerDisplayPayment = { status: string; qrUrl?: string; message?: string };
+export type CustomerDisplayPayment = {
+  status: string;
+  kind?: string;
+  qrUrl?: string;
+  cropZoom?: number;
+  cropPositionY?: number;
+  amount?: number;
+  message?: string;
+};
 export type CustomerDisplayState = {
   items: CustomerDisplayItem[];
   subtotal: number;
   total: number;
+  amountDue?: number;
   offers: CustomerDisplayOffer[];
   suggestions: CustomerDisplaySuggestion[];
   payment: CustomerDisplayPayment;
@@ -116,9 +125,20 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
             {pending ? (
               <div className="cd-pay" data-testid="status-payment-pending">
                 <p className="cd-kicker">Scan to pay</p>
-                <p className="cd-pay-amt">{inr(total)}</p>
+                <p className="cd-pay-title">Pay to FishTokri</p>
+                <p className="cd-pay-amt">{inr(Number(payment.amount) || Number(state.amountDue) || total)}</p>
                 {payment.qrUrl ? (
-                  <img className="cd-qr" src={payment.qrUrl} alt="Payment QR code" data-testid="img-payment-qr" />
+                  <div
+                    className="cd-qr cd-qr-image"
+                    role="img"
+                    aria-label="FishTokri UPI payment QR code"
+                    style={{
+                      backgroundImage: `url("${payment.qrUrl}")`,
+                      backgroundSize: `${Math.min(2.5, Math.max(1, Number(payment.cropZoom) || 1)) * 100}% auto`,
+                      backgroundPosition: `center ${Math.min(100, Math.max(0, Number.isFinite(Number(payment.cropPositionY)) ? Number(payment.cropPositionY) : 50))}%`,
+                    }}
+                    data-testid="img-payment-qr"
+                  />
                 ) : (
                   <div className="cd-qr cd-qr-wait"><span className="cd-pulse" />Preparing QR</div>
                 )}
