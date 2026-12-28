@@ -17,6 +17,7 @@ const paymentQrSchema = new mongoose.Schema(
     contentType: { type: String, enum: ["image/png", "image/jpeg", "image/webp"], default: "image/png" },
     cropZoom: { type: Number, min: 1, max: 2.5, default: 1.48 },
     cropPositionY: { type: Number, min: 0, max: 100, default: 25 },
+    version: { type: Number, default: 0 },
   },
   { _id: false },
 );

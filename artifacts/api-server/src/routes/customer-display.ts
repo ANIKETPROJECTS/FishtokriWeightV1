@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { Client as AppStorageClient } from "@replit/object-storage";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { requireAuth } from "../middlewares/auth.js";
 import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 
 const router = Router();
-let appStorage: AppStorageClient | null = null;
-const getAppStorage = () => appStorage ??= new AppStorageClient();
 const STALE_MS = 10_000;
 
 type Payment = {
@@ -14,7 +14,6 @@ type Payment = {
   kind?: "manual";
   amount: number;
   qrUrl?: string;
-  qrLink?: string;
   paymentId?: string;
   message?: string;
   cropZoom?: number;
@@ -126,7 +125,7 @@ router.post("/:token/qr", requireAuth, async (req, res) => {
     status: "pending",
     kind: "manual",
     amount: total,
-    qrUrl: "/api/customer-display/payment-qr-image",
+    qrUrl: `/api/customer-display/payment-qr-image?v=${Number(paymentQr.version) || 0}`,
     message: "Enter the amount shown in your UPI app, then show the success screen to the cashier.",
     cropZoom: Number(paymentQr.cropZoom) || 1.48,
     cropPositionY: Number.isFinite(Number(paymentQr.cropPositionY)) ? Number(paymentQr.cropPositionY) : 25,
@@ -174,16 +173,13 @@ router.get("/payment-qr-image", async (_req, res) => {
     const settings = await MasterAdminSettings.findOne({ key: "primary" }).select("paymentQr").lean();
     const paymentQr = (settings as any)?.paymentQr;
     if (!paymentQr?.objectName) return void res.status(404).json({ message: "No payment QR is configured." });
-    const downloaded = await getAppStorage().downloadAsBytes(paymentQr.objectName);
-    if (!downloaded.ok) {
-      appStorage = null;
-      return void res.status(503).json({ message: "Could not load the saved payment QR." });
-    }
+    const qrFilePath = path.join(process.cwd(), "Images", "fishtokri", "qr");
+    if (!existsSync(qrFilePath)) return void res.status(404).json({ message: "The saved payment QR file is missing." });
+    const imageBytes = await readFile(qrFilePath);
     res.set("Cache-Control", "no-store");
     res.set("Content-Type", paymentQr.contentType || "image/png");
-    res.send(downloaded.value[0]);
+    res.send(imageBytes);
   } catch {
-    appStorage = null;
     res.status(503).json({ message: "Could not load the saved payment QR." });
   }
 });

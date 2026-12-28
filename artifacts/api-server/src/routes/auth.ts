@@ -4,7 +4,8 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
 import multer from "multer";
-import { Client as AppStorageClient } from "@replit/object-storage";
+import path from "node:path";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { z } from "zod";
 import { HubUser } from "../db/models/hub-user.js";
 import { PasswordResetRequest } from "../db/models/password-reset-request.js";
@@ -15,8 +16,6 @@ import { SuperHub } from "../db/models/super-hub.js";
 import { requireAuth, requireMasterAdmin, type AuthenticatedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
-let appStorage: AppStorageClient | null = null;
-const getAppStorage = () => appStorage ??= new AppStorageClient();
 const paymentQrUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
@@ -71,8 +70,9 @@ function publicSettings(settings: any) {
         cropPositionY: Number.isFinite(Number(settings.paymentQr.cropPositionY))
           ? Number(settings.paymentQr.cropPositionY)
           : 25,
+        version: Number(settings.paymentQr.version) || 0,
       }
-    : { configured: false, cropZoom: 1.48, cropPositionY: 25 };
+    : { configured: false, cropZoom: 1.48, cropPositionY: 25, version: 0 };
   return {
     name: settings.name,
     email: settings.email,
@@ -338,36 +338,29 @@ router.post(
       }
 
       const settings = await getMasterAdminSettings();
-      const previousObjectName = settings.paymentQr?.objectName;
-      const objectName = "qr";
-      const uploaded = await getAppStorage().uploadFromBytes(objectName, req.file.buffer);
-      if (!uploaded.ok) {
-        appStorage = null;
-        req.log.error({ err: uploaded.error }, "Could not store payment QR in App Storage");
-        res.status(503).json({ error: "StorageUnavailable", message: "Could not store the QR image. Check App Storage setup and try again." });
-        return;
+      const qrDirectory = path.join(process.cwd(), "Images", "fishtokri");
+      const qrFilePath = path.join(qrDirectory, "qr");
+      const temporaryPath = `${qrFilePath}.${Date.now()}-${crypto.randomBytes(5).toString("hex")}.upload`;
+      await mkdir(qrDirectory, { recursive: true });
+      try {
+        await writeFile(temporaryPath, req.file.buffer, { flag: "wx" });
+        await rename(temporaryPath, qrFilePath);
+      } catch (err) {
+        await unlink(temporaryPath).catch(() => {});
+        throw err;
       }
 
       settings.paymentQr = {
-        objectName,
+        objectName: "/images/fishtokri/qr",
         contentType: imageType.contentType,
         ...crop,
+        version: Date.now(),
       } as any;
       await settings.save();
-      if (previousObjectName && previousObjectName !== objectName) {
-        try {
-          const deleted = await getAppStorage().delete(previousObjectName, { ignoreNotFound: true });
-          if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove the previous payment QR image");
-        } catch (err) {
-          appStorage = null;
-          req.log.warn({ err }, "Could not remove the previous payment QR image");
-        }
-      }
       res.json({ paymentQr: publicSettings(settings).paymentQr });
     } catch (err: any) {
-      appStorage = null;
       req.log.error({ err }, "Could not save payment QR");
-      res.status(503).json({ error: "StorageUnavailable", message: "Could not save the QR image. Check App Storage setup and try again." });
+      res.status(500).json({ error: "UploadError", message: "Could not save the QR image. Try again." });
     }
   },
 );
@@ -386,11 +379,12 @@ router.put("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin as
     }
     settings.paymentQr.cropZoom = crop.cropZoom;
     settings.paymentQr.cropPositionY = crop.cropPositionY;
+    settings.paymentQr.version = Date.now();
     await settings.save();
     res.json({ paymentQr: publicSettings(settings).paymentQr });
   } catch (err: any) {
     req.log.error({ err }, "Could not save payment QR crop");
-    res.status(500).json({ error: "InternalError", message: "Could not save the QR display settings." });
+    res.status(500).json({ error: "InternalError", message: "Could not save the QR crop settings." });
   }
 });
 
@@ -398,17 +392,16 @@ router.delete("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin
   try {
     const settings = await getMasterAdminSettings();
     const objectName = settings.paymentQr?.objectName;
-    settings.paymentQr = undefined as any;
-    await settings.save();
     if (objectName) {
+      const qrFilePath = path.join(process.cwd(), "Images", "fishtokri", "qr");
       try {
-        const deleted = await getAppStorage().delete(objectName, { ignoreNotFound: true });
-        if (!deleted.ok) req.log.warn({ err: deleted.error }, "Could not remove payment QR from App Storage");
-      } catch (err) {
-        appStorage = null;
-        req.log.warn({ err }, "Could not remove payment QR from App Storage");
+        await unlink(qrFilePath);
+      } catch (err: any) {
+        if (err?.code !== "ENOENT") throw err;
       }
     }
+    settings.paymentQr = undefined as any;
+    await settings.save();
     res.json({ paymentQr: publicSettings(settings).paymentQr });
   } catch (err: any) {
     req.log.error({ err }, "Could not remove payment QR");

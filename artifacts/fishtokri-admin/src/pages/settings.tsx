@@ -9,8 +9,8 @@ import QrImageCrop from "@/components/qr-image-crop";
 import { DEFAULT_INVOICE_HEADER, type InvoiceHeaderSettings } from "@/lib/invoice-header";
 
 type WeighingMode = "manual" | "automated";
-type PaymentQrSettings = { configured: boolean; cropZoom: number; cropPositionY: number };
-const DEFAULT_PAYMENT_QR: PaymentQrSettings = { configured: false, cropZoom: 1.48, cropPositionY: 25 };
+type PaymentQrSettings = { configured: boolean; cropZoom: number; cropPositionY: number; version: number };
+const DEFAULT_PAYMENT_QR: PaymentQrSettings = { configured: false, cropZoom: 1.48, cropPositionY: 25, version: 0 };
 
 type Settings = {
   name: string;
@@ -99,6 +99,7 @@ export default function SettingsPage() {
   const [savingQr, setSavingQr] = useState(false);
   const [qrInputKey, setQrInputKey] = useState(0);
   const [qrError, setQrError] = useState("");
+  const [qrCropDirty, setQrCropDirty] = useState(false);
 
   useEffect(() => {
     if (!qrFile) {
@@ -145,6 +146,7 @@ export default function SettingsPage() {
   };
 
   const savePaymentQr = async () => {
+    if (!qrFile) return;
     setSavingQr(true);
     setQrError("");
     try {
@@ -163,6 +165,7 @@ export default function SettingsPage() {
       }
       setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(data.paymentQr || {}) });
       setQrFile(null);
+      setQrCropDirty(false);
       setQrInputKey((current) => current + 1);
       toast({ title: "Payment QR saved", description: "The customer display will use this QR for UPI payments." });
     } catch (error: any) {
@@ -174,13 +177,13 @@ export default function SettingsPage() {
   };
 
   const removePaymentQr = async () => {
-    if (!window.confirm("Remove the saved UPI QR? POS UPI payments will stop until you upload another one.")) return;
     setSavingQr(true);
     setQrError("");
     try {
       const data = await api("/api/auth/master-admin/payment-qr", { method: "DELETE" });
       setPaymentQr({ ...DEFAULT_PAYMENT_QR, ...(data.paymentQr || {}) });
       setQrFile(null);
+      setQrCropDirty(false);
       setQrInputKey((current) => current + 1);
       toast({ title: "Payment QR removed", description: "Upload a QR before accepting UPI payments in POS." });
     } catch (error: any) {
@@ -349,10 +352,7 @@ export default function SettingsPage() {
             <div>
               <h3 id="payment-qr-heading" className="font-semibold text-[#162B4D]">Customer display UPI QR</h3>
               <p className="text-sm text-gray-500 mt-1">
-                Upload the static UPI QR for POS payments. Adjust the crop to show only the scannable code; the cashier confirms payment after checking the UPI app.
-              </p>
-              <p className="text-xs text-amber-700 mt-1">
-                The customer’s UPI app may still show the bank-verified recipient name encoded in the QR.
+                Upload one QR image. Saving it replaces the file named qr used by the customer display.
               </p>
             </div>
 
@@ -395,7 +395,6 @@ export default function SettingsPage() {
                   />
                   <p className="text-xs text-gray-400">PNG, JPG, or WebP; maximum 5 MB.</p>
                 </div>
-
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <Label htmlFor="payment-qr-zoom">Crop zoom</Label>
@@ -408,13 +407,15 @@ export default function SettingsPage() {
                     max="2.5"
                     step="0.05"
                     value={paymentQr.cropZoom}
-                    onChange={(event) => setPaymentQr((current) => ({ ...current, cropZoom: Number(event.target.value) }))}
-                    disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                    onChange={(event) => {
+                      setPaymentQr((current) => ({ ...current, cropZoom: Number(event.target.value) }));
+                      setQrCropDirty(true);
+                    }}
+                    disabled={savingQr}
                     className="w-full accent-[#1A56DB]"
                     data-testid="range-payment-qr-zoom"
                   />
                 </div>
-
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <Label htmlFor="payment-qr-position">Move crop up or down</Label>
@@ -427,19 +428,22 @@ export default function SettingsPage() {
                     max="100"
                     step="1"
                     value={paymentQr.cropPositionY}
-                    onChange={(event) => setPaymentQr((current) => ({ ...current, cropPositionY: Number(event.target.value) }))}
-                    disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                    onChange={(event) => {
+                      setPaymentQr((current) => ({ ...current, cropPositionY: Number(event.target.value) }));
+                      setQrCropDirty(true);
+                    }}
+                    disabled={savingQr}
                     className="w-full accent-[#1A56DB]"
                     data-testid="range-payment-qr-position"
                   />
-                  <p className="text-xs text-gray-400">Keep the entire square code and its white border inside the preview.</p>
+                  <p className="text-xs text-gray-400">Keep the full QR code and its white border inside the preview.</p>
                 </div>
               </div>
 
               <div className="space-y-2">
                 <p className="text-sm font-medium text-[#162B4D]">Customer-screen preview</p>
                 <QrImageCrop
-                  src={qrFilePreviewUrl || (paymentQr.configured ? `${getBase()}/api/customer-display/payment-qr-image` : "")}
+                  src={qrFilePreviewUrl || (paymentQr.configured ? `${getBase()}/api/customer-display/payment-qr-image?v=${paymentQr.version}` : "")}
                   zoom={paymentQr.cropZoom}
                   positionY={paymentQr.cropPositionY}
                   className="aspect-square w-full rounded-xl border border-gray-200 bg-white shadow-sm"
@@ -451,7 +455,7 @@ export default function SettingsPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-gray-500">
-                {paymentQr.configured ? "A saved UPI QR is active for POS." : "No UPI QR is saved yet."}
+                {qrFile ? "The selected image is ready to save." : paymentQr.configured ? "The saved QR is active for POS." : "No UPI QR is saved yet."}
               </p>
               <div className="flex gap-2">
                 {paymentQr.configured && (
@@ -462,11 +466,11 @@ export default function SettingsPage() {
                 <Button
                   type="button"
                   onClick={savePaymentQr}
-                  disabled={savingQr || (!qrFile && !paymentQr.configured)}
+                  disabled={savingQr || (!qrFile && (!paymentQr.configured || !qrCropDirty))}
                   className="bg-[#1A56DB] hover:bg-[#1447B4]"
                   data-testid="button-save-payment-qr"
                 >
-                  <Upload className="mr-2 h-4 w-4" /> {savingQr ? "Saving…" : qrFile ? "Upload and save QR" : "Save QR display"}
+                  <Upload className="mr-2 h-4 w-4" /> {savingQr ? "Saving…" : qrFile ? "Upload and replace QR" : "Save QR crop"}
                 </Button>
               </div>
             </div>
