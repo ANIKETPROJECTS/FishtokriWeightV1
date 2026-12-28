@@ -73,21 +73,33 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     };
     latest.current = clearedCart;
     try {
-      const response = await fetch(`${base()}/${token}/push`, {
-        method: "POST",
-        headers: auth(),
-        body: JSON.stringify({
+      await serializePaymentOperation(async () => {
+        const completion = {
           ...clearedCart,
           ...(checkoutPayment
             ? { checkoutComplete: true, paidAmount: checkoutPayment.amount }
             : { clearDisplay: true }),
-        }),
+        };
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const response = await fetch(`${base()}/${token}/push`, {
+              method: "POST",
+              headers: auth(),
+              body: JSON.stringify(completion),
+            });
+            if (!response.ok) throw new Error("Could not update the customer display");
+            setPayment(normalizePayment((await response.json()).payment ?? { status: "none" }));
+            return;
+          } catch {
+            if (attempt === 2) return;
+            await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+          }
+        }
       });
-      if (response.ok) setPayment(normalizePayment((await response.json()).payment ?? { status: "none" }));
     } catch {
       // A saved order must still complete if the display is offline.
     }
-  }, [token]);
+  }, [serializePaymentOperation, token]);
 
   const push = useCallback(async () => {
     try {
@@ -135,21 +147,6 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     finally { setBusy(false); }
   }, [push, serializePaymentOperation, token]);
 
-  const confirmPayment = useCallback(async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const r = await fetch(`${base()}/${token}/confirm`, { method: "POST", headers: auth(), body: "{}" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || "Could not confirm payment");
-      setPayment(normalizePayment(d));
-    } catch (e: any) {
-      setError(e.message || "Could not confirm payment");
-    } finally {
-      setBusy(false);
-    }
-  }, [token]);
-
   const cancelQr = useCallback(async () => {
     setError("");
     await serializePaymentOperation(async () => {
@@ -159,5 +156,5 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   }, [serializePaymentOperation, token]);
 
   const screenUrl = `${window.location.origin}${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}/customer-display/${token}`;
-  return { announce, token, payment, error, busy, requestQr, confirmPayment, cancelQr, screenUrl };
+  return { announce, token, payment, error, busy, requestQr, cancelQr, screenUrl };
 }

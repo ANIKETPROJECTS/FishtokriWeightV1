@@ -6000,7 +6000,15 @@ export default function Orders() {
                 </div>
                 <Button
                   onClick={handleCreateOrder}
-                  disabled={creatingSaving || totalItemCount === 0}
+                  disabled={
+                    creatingSaving ||
+                    totalItemCount === 0 ||
+                    (orderDeliveryType === "takeaway" &&
+                      mainPaymentMode === "upi" &&
+                      !takeawayUnpaid &&
+                      customerDisplayPayload.amountDue >= 1 &&
+                      (autoQrWanted || customerDisplay.busy))
+                  }
                   className="w-full h-9 bg-[#F05B4E] hover:bg-[#d94a3e] text-white font-bold text-sm rounded-xl gap-2 disabled:opacity-50"
                 >
                   {(() => {
