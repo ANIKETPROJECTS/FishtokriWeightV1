@@ -46,6 +46,7 @@ import LiveChat from "@/pages/live-chat";
 import CustomerDisplayPreview from "@/pages/customer-display-preview";
 import CustomerDisplayLive from "@/pages/customer-display-live";
 import WaContacts from "@/pages/wa-contacts";
+import AnalyticsGate from "@/pages/analytics";
 import { Layout } from "@/components/layout";
 
 const queryClient = new QueryClient({
@@ -257,6 +258,11 @@ function App() {
             {/* Customers — all admin roles */}
             <Route path="/customers">
               <ProtectedRoute component={Customers} allowedRoles={ALL_ADMIN_ROLES} />
+            </Route>
+
+            {/* Business Analytics — scoped to the signed-in admin's hubs */}
+            <Route path="/analytics">
+              <ProtectedRoute component={AnalyticsGate} allowedRoles={ALL_ADMIN_ROLES} />
             </Route>
 
             {/* Pincodes / Coupons placeholders */}

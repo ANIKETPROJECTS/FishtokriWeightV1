@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Warehouse, Users, LogOut, Building2, Store, Truck, UserCircle, ShoppingBasket, ClipboardList, Handshake, ChevronLeft, ChevronRight, Boxes, ChevronDown, FolderOpen, Landmark, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, FileText, Receipt, Package, History, Menu, X, FileBarChart, FileSpreadsheet, Trash2, Calculator, RefreshCw, Settings, Clock, MessageSquare, BookUser } from "lucide-react";
+import { LayoutDashboard, Warehouse, Users, LogOut, Building2, Store, Truck, UserCircle, ShoppingBasket, ClipboardList, Handshake, ChevronLeft, ChevronRight, Boxes, ChevronDown, FolderOpen, Landmark, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, FileText, Receipt, Package, History, Menu, X, FileBarChart, FileSpreadsheet, Trash2, Calculator, RefreshCw, Settings, Clock, MessageSquare, BookUser, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef } from "react";
 import { useNewOrderPopup } from "@/hooks/use-new-order-popup";
@@ -25,6 +25,7 @@ const masterAdminNavItems = [
   },
   { href: "/customers", label: "Customers", icon: ShoppingBasket },
   { href: "/day-end-report", label: "Day End Report", icon: FileSpreadsheet },
+  { href: "/analytics", label: "Business Analytics", icon: BarChart3 },
   { href: "/hub-settings", label: "Hub Settings", icon: Settings },
 ];
 
@@ -234,6 +235,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     "/customers",
     "/delivery-report",
     "/day-end-report",
+    "/analytics",
   ]);
   const subHubAllowedHrefs = new Set([
     "/dashboard",
@@ -243,6 +245,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     "/customers",
     "/delivery-report",
     "/day-end-report",
+    "/analytics",
   ]);
 
   const filterNavByHrefs = (items: any[], allowed: Set<string>) =>

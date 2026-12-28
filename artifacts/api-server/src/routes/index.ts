@@ -22,6 +22,7 @@ import paymentTypesRouter from "./payment-types";
 import fishCalculatorRouter from "./fish-calculator";
 import liveChatRouter from "./live-chat";
 import customerDisplayRouter from "./customer-display";
+import analyticsRouter from "./analytics";
 
 const router: IRouter = Router();
 
@@ -48,5 +49,6 @@ router.use("/payment-types", paymentTypesRouter as unknown as IRouter);
 router.use("/fish-calculator", fishCalculatorRouter);
 router.use("/live-chat", liveChatRouter);
 router.use("/customer-display", customerDisplayRouter);
+router.use("/analytics", analyticsRouter as unknown as IRouter);
 
 export default router;
