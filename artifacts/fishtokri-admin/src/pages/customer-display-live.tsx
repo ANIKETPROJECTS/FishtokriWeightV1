@@ -4,6 +4,8 @@ import CustomerDisplay, { type CustomerDisplayState } from "@/components/custome
 const EMPTY: CustomerDisplayState = {
   items: [], subtotal: 0, total: 0, offers: [], suggestions: [], payment: { status: "idle" }, connected: true,
 };
+const API_FAILURE_GRACE_MS = 15_000;
+const API_REQUEST_TIMEOUT_MS = 5_000;
 
 export default function CustomerDisplayLive({ token }: { token: string }) {
   const [state, setState] = useState<CustomerDisplayState>(EMPTY);
@@ -11,17 +13,19 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
   useEffect(() => {
     let stop = false;
     let inFlight = false;
-    let consecutiveFailures = 0;
+    let failureStartedAt: number | null = null;
     const base = (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
     const tick = async () => {
       if (stop || inFlight) return;
       inFlight = true;
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
       try {
-        const r = await fetch(`${base}/${encodeURIComponent(token)}/state`, { cache: "no-store" });
+        const r = await fetch(`${base}/${encodeURIComponent(token)}/state`, { cache: "no-store", signal: controller.signal });
         if (!r.ok) throw new Error();
         const d = await r.json();
         if (stop) return;
-        consecutiveFailures = 0;
+        failureStartedAt = null;
         setState({
           items: d.items ?? [], subtotal: d.subtotal ?? 0, total: d.total ?? 0, amountDue: d.amountDue,
           offers: d.offers ?? [], suggestions: d.suggestions ?? [],
@@ -43,11 +47,12 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
           customer: d.customer,
         });
       } catch {
-        consecutiveFailures += 1;
-        if (!stop && consecutiveFailures >= 3) {
+        if (failureStartedAt === null) failureStartedAt = Date.now();
+        if (!stop && Date.now() - failureStartedAt >= API_FAILURE_GRACE_MS) {
           setState((s) => ({ ...s, connected: false }));
         }
       } finally {
+        clearTimeout(timeout);
         inFlight = false;
       }
     };
