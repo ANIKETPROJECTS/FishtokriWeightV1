@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import {
-  BarChart3, Loader2, SlidersHorizontal, LayoutDashboard, GitCompare, Clock, Package, Layers, Users, FilterX, Truck, LockKeyhole,
+  BarChart3, Loader2, SlidersHorizontal, LayoutDashboard, GitCompare, Clock, Package, Layers, Users, FilterX, LockKeyhole,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { TimingTab } from "@/components/analytics/TimingTab";
 import { ProductsTab } from "@/components/analytics/ProductsTab";
 import { CategoriesTab } from "@/components/analytics/CategoriesTab";
 import { CustomersTab } from "@/components/analytics/CustomersTab";
-import { DeliveryTab } from "@/components/analytics/DeliveryTab";
 import { DetailDrawer } from "@/components/analytics/DetailDrawer";
 import type { Channel, DetailTarget, TabId } from "@/components/analytics/types";
 import {
@@ -25,15 +24,14 @@ type Period = "all" | "this" | "last" | "month" | "custom";
 
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "channels", label: "FTS vs FTW", icon: GitCompare },
+  { id: "channels", label: "POS vs Storefront", icon: GitCompare },
   { id: "timing", label: "Sales & Timing", icon: Clock },
   { id: "products", label: "Products", icon: Package },
   { id: "categories", label: "Categories", icon: Layers },
   { id: "customers", label: "Customers", icon: Users },
-  { id: "delivery", label: "Delivery", icon: Truck },
 ];
 
-const STATUSES = ["pending", "confirmed", "out_for_delivery", "delivered", "takeaway", "cancelled"];
+const STATUSES = ["created", "pending", "confirmed", "out_for_delivery", "delivered", "takeaway", "handed_over", "cancelled"];
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -108,7 +106,6 @@ function Analytics() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState(today);
   const [channel, setChannel] = useState<Channel>("ALL");
-  const [subHubId, setSubHubId] = useState("");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [product, setProduct] = useState("");
@@ -132,12 +129,11 @@ function Analytics() {
     const p = new URLSearchParams();
     if (range.from) { p.set("from", range.from); p.set("to", range.to); }
     if (channel !== "ALL") p.set("channel", channel);
-    if (subHubId) p.set("subHubId", subHubId);
     if (status) p.set("status", status);
     if (category) p.set("category", category);
     if (product) p.set("product", product);
     return p.toString();
-  }, [range, channel, subHubId, status, category, product]);
+  }, [range, channel, status, category, product]);
 
   const { data, isLoading, isFetching, error } = useQuery({
     queryKey: ["analytics-overview", filterParams],
@@ -151,12 +147,6 @@ function Analytics() {
     queryFn: () => apiFetch("/api/analytics/options"),
     staleTime: 5 * 60_000,
   });
-  const { data: subHubsData } = useQuery({
-    queryKey: ["all-sub-hubs"],
-    queryFn: () => apiFetch("/api/sub-hubs"),
-  });
-  const subHubs: any[] = subHubsData?.subHubs ?? [];
-
   useEffect(() => {
     if (data?.meta?.systemStart && !systemStart) setSystemStart(data.meta.systemStart);
   }, [data, systemStart]);
@@ -172,8 +162,8 @@ function Analytics() {
     [options, category],
   );
 
-  const activeFilterCount = [subHubId, status, category, product].filter(Boolean).length + (channel !== "ALL" ? 1 : 0);
-  const clearFilters = () => { setChannel("ALL"); setSubHubId(""); setStatus(""); setCategory(""); setProduct(""); };
+  const activeFilterCount = [status, category, product].filter(Boolean).length + (channel !== "ALL" ? 1 : 0);
+  const clearFilters = () => { setChannel("ALL"); setStatus(""); setCategory(""); setProduct(""); };
 
   const push = (t: DetailTarget) => setStack((s) => [...s, t]);
   const back = () => setStack((s) => s.slice(0, -1));
@@ -184,7 +174,7 @@ function Analytics() {
 
   const periodText = !data?.meta ? "" : data.meta.allTime ? "All time" : "Selected period";
   const rangeText = data?.meta ? `${dateLabel(data.meta.from)} – ${dateLabel(data.meta.to)}` : "";
-  const channelText = channel === "ALL" ? "FTS + FTW orders" : channel === "FTS" ? "FTS orders only" : "FTW orders only";
+  const channelText = channel === "ALL" ? "POS + storefront orders" : channel === "FTS" ? "POS orders only" : "storefront orders only";
 
   const sel = "h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-400";
   const headerSlot = document.getElementById("page-header-slot");
@@ -240,14 +230,14 @@ function Analytics() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Orders</span>
+            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Sales channel</span>
               <Segmented
                 value={channel}
                 onChange={setChannel}
                 options={[
                   { value: "ALL", label: "All" },
-                  { value: "FTS", label: "FTS", color: FTS_COLOR },
-                  { value: "FTW", label: "FTW", color: FTW_COLOR },
+                  { value: "FTS", label: "POS / team", color: FTS_COLOR },
+                  { value: "FTW", label: "Storefront", color: FTW_COLOR },
                 ]}
               />
             </div>
@@ -264,13 +254,9 @@ function Analytics() {
 
           {showMore && (
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-              <select value={subHubId} onChange={(e) => setSubHubId(e.target.value)} className={sel}>
-                <option value="">All sub hubs</option>
-                {subHubs.map((s) => <option key={s._id || s.id} value={s._id || s.id}>{s.name}</option>)}
-              </select>
               <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel}>
                 <option value="">All statuses</option>
-                {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
+                {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>)}
               </select>
               <select value={category} onChange={(e) => { setCategory(e.target.value); setProduct(""); }} className={sel}>
                 <option value="">All categories</option>
@@ -312,14 +298,14 @@ function Analytics() {
 
         {isLoading && <div className="flex justify-center py-24"><Loader2 className="h-7 w-7 animate-spin text-slate-400" /></div>}
         {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-600">{(error as Error).message}</p>}
-        {data?.empty && <p className="py-20 text-center text-slate-400">No sub hubs are assigned to your account.</p>}
+        {data?.empty && <p className="py-20 text-center text-slate-400">No FishKaata hub is assigned to your account. Ask an administrator to check your access.</p>}
         {data?.meta?.truncated && (
           <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-700">
             This selection has more than 60,000 orders, so only the most recent 60,000 were analysed. Pick a shorter period for exact figures.
           </p>
         )}
 
-        {noOrders && tab !== "delivery" && (
+        {noOrders && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">
             <p className="text-sm text-slate-500">No orders match this period and these filters.</p>
             <div className="flex gap-2">
@@ -329,7 +315,7 @@ function Analytics() {
           </div>
         )}
 
-        {tabProps && (!noOrders || tab === "delivery") && (
+        {tabProps && !noOrders && (
           <div className={isFetching ? "opacity-60 transition-opacity" : "transition-opacity"}>
             {tab === "overview" && <OverviewTab {...tabProps} />}
             {tab === "channels" && <ChannelsTab {...tabProps} />}
@@ -337,10 +323,8 @@ function Analytics() {
             {tab === "products" && <ProductsTab {...tabProps} />}
             {tab === "categories" && <CategoriesTab {...tabProps} />}
             {tab === "customers" && <CustomersTab {...tabProps} />}
-            {tab === "delivery" && <DeliveryTab {...tabProps} />}
             <p className="mt-6 text-center text-[11px] text-slate-400">
-              Revenue counts delivered, confirmed, pending and takeaway orders; cancelled orders and failed online payments are excluded. Times are India time.
-              Product page views and cart activity are not tracked by the system.
+              Revenue includes valid FishKaata POS and storefront orders; cancelled orders and failed online payments are excluded. Times are India time.
             </p>
           </div>
         )}

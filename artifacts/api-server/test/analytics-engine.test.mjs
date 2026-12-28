@@ -221,31 +221,6 @@ test("category assignment falls back to Uncategorised for unknown products", () 
   assert.equal(r.categories[0].category, "Uncategorised");
 });
 
-test("delivery analytics use report statuses and complete lifecycle timestamp pairs", () => {
-  const delivered = { ...A, deliveryArea: "North", assignedDeliveryPersonId: "r1", assignedDeliveryPersonName: "Rider",
-    deliveryAssignedAt: "2026-03-02T05:00:00Z", deliveryPickedUpAt: "2026-03-02T05:00:00Z", deliveryDeliveredAt: "2026-03-02T05:30:00Z",
-    payments: [{ mode: "cash", amount: 300 }, { mode: "wallet", amount: 200 }], dueAmount: 0 };
-  const partial = { ...B, status: "out_for_delivery", assignedDeliveryPersonId: "r1", assignedDeliveryPersonName: "Rider",
-    deliveryAssignedAt: "2026-03-08T12:00:00Z", dueAmount: 100 };
-  const takeaway = { ...E, status: "takeaway", deliveryType: "takeaway", assignedDeliveryPersonId: "r1" };
-  const r = computeAnalytics({ orders: [delivered, partial, takeaway, C, D], filters: {}, ctx: baseCtx() });
-  assert.equal(r.delivery.orders, 3);
-  assert.equal(r.delivery.delivered, 1);
-  assert.equal(r.delivery.outForDelivery, 1);
-  assert.equal(r.delivery.takeaway, 1);
-  assert.equal(r.delivery.collected, 300);
-  assert.equal(r.delivery.due, 100);
-  assert.equal(r.delivery.timing.assignmentToPickup.count, 1);
-  assert.equal(r.delivery.timing.assignmentToPickup.averageMinutes, 1);
-  assert.equal(r.delivery.timing.pickupToDelivered.averageMinutes, 30);
-  assert.equal(r.delivery.people.find((p) => p.id === "r1").orders, 2);
-  assert.equal(r.delivery.people.find((p) => p.id === "takeaway").timing.assignmentToDelivered.count, 0);
-  assert.equal(r.delivery.fts, 2);
-  assert.equal(r.delivery.ftw, 1);
-  const filtered = computeAnalytics({ orders: [delivered, partial, takeaway], filters: { product: "p2" }, ctx: baseCtx() });
-  assert.equal(filtered.delivery.orders, 2);
-});
-
 test("small helpers", () => {
   assert.equal(cancelReasonBucket(""), "No reason given");
   assert.equal(cancelReasonBucket("test order"), "Test order");

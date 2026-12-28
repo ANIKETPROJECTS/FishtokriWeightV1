@@ -3,7 +3,7 @@ export type DetailTarget =
   | { type: "product"; key: string; name: string; image?: string; category?: string }
   | { type: "category"; name: string };
 
-export type TabId = "overview" | "channels" | "timing" | "products" | "categories" | "customers" | "delivery";
+export type TabId = "overview" | "channels" | "timing" | "products" | "categories" | "customers";
 export type Channel = "ALL" | "FTS" | "FTW";
 
 /** The analytics payload is large and loosely typed on purpose; see api-server/src/lib/analytics-engine.mjs. */

@@ -149,13 +149,13 @@ export function ChannelsTab({ data, channel, open }: TabProps) {
       {channel !== "ALL" && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          You are viewing {channel} only. Switch the channel selector at the top to <b className="mx-1">All</b> to compare FTS against FTW.
+          You are viewing {channel === "FTS" ? "POS / team" : "Storefront"} only. Switch the channel selector at the top to <b className="mx-1">All</b> to compare both sales channels.
         </div>
       )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm sm:text-sm">
-        <b style={{ color: FTS_COLOR }}>FTS</b> = orders entered by your team (phone, WhatsApp, in-store, admin panel; order IDs start with <code className="rounded bg-slate-100 px-1">#FTS</code>).
-        {" "}<b style={{ color: FTW_COLOR }}>FTW</b> = orders customers placed themselves on the website / app (<code className="rounded bg-slate-100 px-1">#FTW</code>).
+        <b style={{ color: FTS_COLOR }}>POS / team</b> = orders entered in the FishKaata admin system (including counter orders; stored with the <code className="rounded bg-slate-100 px-1">FTS</code> prefix).
+        {" "}<b style={{ color: FTW_COLOR }}>Storefront</b> = orders customers place themselves on the website / app (stored with the <code className="rounded bg-slate-100 px-1">FTW</code> prefix).
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -165,7 +165,7 @@ export function ChannelsTab({ data, channel, open }: TabProps) {
           icon={<Globe className="h-5 w-5" />} d={ftw} share={Math.round((ftw.sales / total) * 100)} open={open} />
       </div>
 
-      <Card title="Head to head" subtitle="Longer bar and bold number win; for cancel rate, lower is better">
+      <Card title="Channel comparison" subtitle="Longer bar and bold number win; for cancel rate, lower is better">
         <div className="space-y-3.5">
           <div className="grid grid-cols-[1fr_92px_1fr] gap-2 text-xs font-bold sm:grid-cols-[1fr_130px_1fr]">
             <div className="text-right" style={{ color: FTS_COLOR }}>FTS</div><div />

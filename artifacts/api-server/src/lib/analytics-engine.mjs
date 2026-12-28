@@ -105,69 +105,6 @@ function eachMonth(fromKey, toKey) {
   return out;
 }
 
-// Uses the delivery report's eligible statuses and pairwise timing rules.
-function deliveryAnalytics(orders) {
-  const buckets = () => ({ assignmentToPickup: [], pickupToDelivered: [], assignmentToDelivered: [] });
-  const times = buckets();
-  const people = new Map();
-  const areas = new Map();
-  const months = new Map();
-  const result = { orders: 0, delivered: 0, outForDelivery: 0, takeaway: 0, unassigned: 0, sales: 0, collected: 0, due: 0, fts: 0, ftw: 0 };
-  const timestamp = (v) => {
-    if (!v) return null;
-    const t = new Date(v).getTime();
-    return Number.isFinite(t) ? t : null;
-  };
-  const addTimes = (target, o) => {
-    const a = timestamp(o.deliveryAssignedAt), p = timestamp(o.deliveryPickedUpAt), d = timestamp(o.deliveryDeliveredAt);
-    for (const [key, start, end] of [["assignmentToPickup", a, p], ["pickupToDelivered", p, d], ["assignmentToDelivered", a, d]]) {
-      if (start !== null && end !== null && end >= start) target[key].push(Math.max(1, (end - start) / 60000));
-    }
-  };
-  const finishTimes = (t) => Object.fromEntries(Object.entries(t).map(([key, values]) => [key, {
-    count: values.length,
-    averageMinutes: values.length ? round(values.reduce((a, b) => a + b, 0) / values.length) : null,
-    minMinutes: values.length ? round(Math.min(...values)) : null,
-    maxMinutes: values.length ? round(Math.max(...values)) : null,
-  }]));
-  for (const o of orders) {
-    const takeaway = o.deliveryType === "takeaway" || o.status === "takeaway";
-    if (o.status === "cancelled" || (!takeaway && !["delivered", "out_for_delivery"].includes(o.status))) continue;
-    const rawId = String(o.assignedDeliveryPersonId || "");
-    const personId = takeaway ? "takeaway" : rawId && rawId !== "unassigned" ? rawId : "unassigned";
-    const name = personId === "takeaway" ? "Takeaway (Counter)" : personId === "unassigned" ? "Unassigned" : personId === "porter_delivery" ? "Porter Delivery" : (o.assignedDeliveryPersonName || "Unknown");
-    const person = bump(people, personId, () => ({ id: personId, name, orders: 0, sales: 0, collected: 0, due: 0, fts: 0, ftw: 0, times: buckets() }));
-    const payments = Array.isArray(o.payments) ? o.payments : [];
-    const walletPaid = payments.filter((p) => String(p.mode || "").toLowerCase() === "wallet").reduce((s, p) => s + num(p.amount), 0);
-    const legacyMode = String(o.paymentMode || "").toLowerCase();
-    const collected = payments.length
-      ? payments.filter((p) => String(p.mode || "").toLowerCase() !== "wallet").reduce((s, p) => s + num(p.amount), 0)
-      : String(o.paymentStatus || "").toLowerCase() !== "unpaid" && ["cash", "cod", "upi", "card"].includes(legacyMode)
-        ? (o.paidAmount != null && Number.isFinite(Number(o.paidAmount)) ? num(o.paidAmount) : Math.max(0, num(o.total) - (walletPaid || num(o.walletUsed))))
-        : 0;
-    const ch = channelOf(o) === "FTW" ? "ftw" : "fts";
-    for (const target of [result, person]) {
-      target.orders++; target.sales += num(o.total); target.collected += collected; target.due += num(o.dueAmount); target[ch]++;
-    }
-    if (takeaway) result.takeaway++;
-    else if (o.status === "delivered") result.delivered++;
-    else result.outForDelivery++;
-    if (personId === "unassigned") result.unassigned++;
-    if (personId !== "unassigned" && personId !== "takeaway") { addTimes(times, o); addTimes(person.times, o); }
-    const area = o.deliveryArea || "Not recorded";
-    areas.set(area, (areas.get(area) || 0) + 1);
-    const month = istParts(o.createdAt).month;
-    months.set(month, (months.get(month) || 0) + 1);
-  }
-  return {
-    ...result, sales: round(result.sales), collected: round(result.collected), due: round(result.due),
-    timing: finishTimes(times),
-    people: [...people.values()].map((p) => ({ ...p, sales: round(p.sales), collected: round(p.collected), due: round(p.due), timing: finishTimes(p.times), times: undefined })).sort((a, b) => b.orders - a.orders),
-    areas: [...areas].map(([name, orders]) => ({ name, orders })).sort((a, b) => b.orders - a.orders),
-    months: [...months].map(([month, orders]) => ({ month, orders })).sort((a, b) => a.month.localeCompare(b.month)),
-  };
-}
-
 /**
  * @param {object} input
  * @param {any[]} input.orders       Orders inside the selected period (already filtered by hub/status/channel/customer).
@@ -273,7 +210,6 @@ export function computeAnalytics({ orders, prevOrders = [], filters = {}, ctx })
   const deliveryTypes = new Map();
   const payModes = new Map();
   const statuses = new Map();
-  const subHubs = new Map();
   const products = new Map();
   const categories = new Map();
   const customers = new Map();
@@ -334,10 +270,6 @@ export function computeAnalytics({ orders, prevOrders = [], filters = {}, ctx })
     const pay = bump(payModes, pm, () => ({ mode: pm, orders: 0, amount: 0, fts: 0, ftw: 0 }));
     pay.orders++; pay.amount += value;
     if (isFtw) pay.ftw++; else pay.fts++;
-
-    const shName = o.subHubName || "Unassigned";
-    const sh = bump(subHubs, shName, () => ({ name: shName, orders: 0, sales: 0, cancelled: 0 }));
-    sh.orders++; sh.sales += value;
 
     channelCustomers[ch].add(ck);
 
@@ -415,13 +347,6 @@ export function computeAnalytics({ orders, prevOrders = [], filters = {}, ctx })
       }
     }
   }
-  for (const o of orders) {
-    if (o.status !== "cancelled") continue;
-    if (hasItemFilter && matchedLines(o).length === 0) continue;
-    const s = subHubs.get(o.subHubName || "Unassigned");
-    if (s) s.cancelled++;
-  }
-
   // ── Demand trend (product level) ─────────────────────────────────────
   const trend = ctx.trend; // { label, curStart, curEnd, prevStart, prevEnd }
   const trendQty = (from, to) => {
@@ -612,13 +537,11 @@ export function computeAnalytics({ orders, prevOrders = [], filters = {}, ctx })
     deliveryTypes: [...deliveryTypes.values()].map((t) => ({ ...t, sales: round(t.sales) })).sort((a, b) => b.orders - a.orders),
     paymentModes: [...payModes.values()].map((p) => ({ ...p, amount: round(p.amount) })).sort((a, b) => b.amount - a.amount),
     statuses: [...statuses.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count),
-    subHubs: [...subHubs.values()].map((s) => ({ ...s, sales: round(s.sales), aov: s.orders ? round(s.sales / s.orders) : 0 })).sort((a, b) => b.sales - a.sales),
     cancellations: {
       count: cur.all.cancelledOrders, value: cur.all.cancelledValue, paid: cur.all.cancelledPaid, rate: cur.all.cancelRate,
       byChannel: { FTS: { count: cancelByChannel.FTS.count, value: round(cancelByChannel.FTS.value) }, FTW: { count: cancelByChannel.FTW.count, value: round(cancelByChannel.FTW.value) } },
       reasons: [...cancelReasons.values()].map((r) => ({ ...r, value: round(r.value) })).sort((a, b) => b.count - a.count),
     },
-    delivery: deliveryAnalytics(orders.filter((o) => !hasItemFilter || matchedLines(o).length > 0)),
     products: {
       total: productRows.length,
       trendLabel: trend?.label ?? "",

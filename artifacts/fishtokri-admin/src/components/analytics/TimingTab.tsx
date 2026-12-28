@@ -131,7 +131,7 @@ export function TimingTab({ data }: TabProps) {
         <CalendarHeat daily={data.daily} />
       </Card>
 
-      <Card title="Month by month" subtitle="Revenue bars (blue FTS, orange FTW) with the order-count line; chips show growth over the previous month">
+      <Card title="Month by month" subtitle="Revenue bars (blue POS, orange storefront) with the order-count line; chips show growth over the previous month">
         <MonthlyChart monthly={data.monthly} />
       </Card>
 
@@ -149,15 +149,6 @@ export function TimingTab({ data }: TabProps) {
               format={num}
               height={150}
               data={data.deliveryTypes.map((d: any, i: number) => ({ name: d.type, value: d.orders, color: PALETTE[i % PALETTE.length] }))}
-            />
-          </Card>
-          <Card title="Sub hubs" subtitle="Revenue and cancellations">
-            <BarList
-              color="#8B5CF6"
-              items={data.subHubs.map((s: any) => ({
-                key: s.name, label: s.name, value: s.sales, display: inrC(s.sales),
-                sub: `${num(s.orders)} orders · avg ${inr(s.aov)}${s.cancelled ? ` · ${s.cancelled} cancelled` : ""}`,
-              }))}
             />
           </Card>
         </div>

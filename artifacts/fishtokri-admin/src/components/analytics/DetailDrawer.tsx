@@ -219,7 +219,7 @@ function ProductView({ data, target, open }: { data: any; target: Extract<Detail
             <Kpi label="Buyers" value={num(k.customers)} icon={<Users className="h-4 w-4" />} color="#8B5CF6" />
           </div>
 
-          <Card title="FTS vs FTW" subtitle="Where this product is bought">
+          <Card title="POS vs Storefront" subtitle="Where this product is bought">
             <div className="space-y-4">
               <SplitBar a={p.ftsSales} b={p.ftwSales} format={inrC} />
               <SplitBar a={p.ftsQty} b={p.ftwQty} format={(v) => `${num(v)} ${p.unit || ""}`} />
@@ -279,7 +279,7 @@ function CategoryView({ data, target, open }: { data: any; target: Extract<Detai
             <Kpi label="Buyers" value={num(c.customers)} icon={<Users className="h-4 w-4" />} color="#8B5CF6" />
           </div>
 
-          <Card title="FTS vs FTW" subtitle="Revenue and orders by channel">
+          <Card title="POS vs Storefront" subtitle="Revenue and orders by channel">
             <div className="space-y-4">
               <SplitBar a={c.ftsSales} b={c.ftwSales} format={inrC} />
               <SplitBar a={c.ftsOrders} b={c.ftwOrders} format={(v) => `${num(v)} orders`} />

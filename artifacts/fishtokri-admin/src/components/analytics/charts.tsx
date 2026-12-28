@@ -98,8 +98,8 @@ export function TrendChart({ daily, height = 300, showSplit = true }: { daily: a
       </div>
       {showSplit && (
         <div className="mt-2 flex justify-center gap-4 text-xs text-slate-500">
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTS_COLOR }} />FTS (team / phone / store)</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTW_COLOR }} />FTW (website / app)</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTS_COLOR }} />POS / team</span>
+          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTW_COLOR }} />Storefront</span>
         </div>
       )}
     </div>

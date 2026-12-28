@@ -92,8 +92,8 @@ export function OverviewTab({ data, open, goTab }: TabProps) {
           <TrendChart daily={daily} />
         </Card>
         <Card
-          title="FTS vs FTW at a glance"
-          subtitle="Team / phone / store orders vs website / app orders"
+          title="POS vs Storefront at a glance"
+          subtitle="Orders entered by the team compared with customer-placed orders"
           right={<button onClick={() => goTab("channels")} className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">Full comparison <ArrowRight className="h-3 w-3" /></button>}
         >
           <div className="space-y-5">
@@ -111,11 +111,11 @@ export function OverviewTab({ data, open, goTab }: TabProps) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl p-3 text-center" style={{ background: `${FTS_COLOR}10` }}>
-                <div className="text-[10px] font-semibold uppercase text-slate-500">FTS avg order</div>
+                <div className="text-[10px] font-semibold uppercase text-slate-500">POS avg order</div>
                 <div className="text-lg font-bold" style={{ color: FTS_COLOR }}>{inr(channels.FTS.aov)}</div>
               </div>
               <div className="rounded-xl p-3 text-center" style={{ background: `${FTW_COLOR}10` }}>
-                <div className="text-[10px] font-semibold uppercase text-slate-500">FTW avg order</div>
+                <div className="text-[10px] font-semibold uppercase text-slate-500">Storefront avg order</div>
                 <div className="text-lg font-bold" style={{ color: FTW_COLOR }}>{inr(channels.FTW.aov)}</div>
               </div>
             </div>
@@ -175,8 +175,8 @@ export function OverviewTab({ data, open, goTab }: TabProps) {
           <div className="mb-4 flex items-center gap-4">
             <Ring value={data.cancellations.rate} color={BAD} label="cancel rate" />
             <div className="min-w-0 flex-1 space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500">FTS cancelled</span><b style={{ color: FTS_COLOR }}>{num(data.cancellations.byChannel.FTS.count)}</b></div>
-              <div className="flex justify-between"><span className="text-slate-500">FTW cancelled</span><b style={{ color: FTW_COLOR }}>{num(data.cancellations.byChannel.FTW.count)}</b></div>
+              <div className="flex justify-between"><span className="text-slate-500">POS cancelled</span><b style={{ color: FTS_COLOR }}>{num(data.cancellations.byChannel.FTS.count)}</b></div>
+              <div className="flex justify-between"><span className="text-slate-500">Storefront cancelled</span><b style={{ color: FTW_COLOR }}>{num(data.cancellations.byChannel.FTW.count)}</b></div>
               <div className="flex justify-between"><span className="text-slate-500">Already paid</span><Pill color={BAD}>{inrC(data.cancellations.paid)}</Pill></div>
             </div>
           </div>

@@ -136,7 +136,7 @@ export function CategoriesTab({ data, open }: TabProps) {
         </div>
       </Card>
 
-      <Card title="FTS vs FTW by category" subtitle="Which channel sells which category (revenue)">
+      <Card title="POS vs Storefront by category" subtitle="Which channel sells each category (revenue)">
         <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
           {cats.slice(0, 10).map((c) => (
             <div key={c.category}>

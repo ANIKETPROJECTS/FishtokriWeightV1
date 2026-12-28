@@ -23,10 +23,8 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const ORDER_PROJECTION = {
   orderId: 1, createdAt: 1, status: 1, paymentStatus: 1, total: 1, discount: 1, slotCharge: 1, deliveryCharge: 1,
-  paidAmount: 1, customerId: 1, customerName: 1, phone: 1, subHubName: 1, subHubId: 1, payments: 1, paymentMode: 1,
+  paidAmount: 1, customerId: 1, customerName: 1, phone: 1, payments: 1, paymentMode: 1,
   timeslotLabel: 1, deliveryType: 1, scheduleType: 1, isExpress: 1, cancellationReason: 1, cancelReason: 1,
-  assignedDeliveryPersonId: 1, assignedDeliveryPersonName: 1, deliveryAssignedAt: 1, deliveryPickedUpAt: 1,
-  deliveryDeliveredAt: 1, deliveryArea: 1, dueAmount: 1, walletUsed: 1,
   "items.productId": 1, "items.name": 1, "items.price": 1, "items.quantity": 1, "items.unit": 1, "items.imageUrl": 1,
 } as const;
 
@@ -129,7 +127,7 @@ router.get("/customers/search", async (req: ScopedRequest, res) => {
   }
 });
 
-// GET /api/analytics/overview?from&to&subHubId&status&channel&category&product&customer
+// GET /api/analytics/overview?from&to&status&channel&category&product&customer
 // With no `from`, the whole history of the system is analysed.
 router.get("/overview", async (req: ScopedRequest, res) => {
   try {
@@ -147,13 +145,6 @@ router.get("/overview", async (req: ScopedRequest, res) => {
     const channel = q.channel === "FTS" || q.channel === "FTW" ? q.channel : "";
 
     const scopeAnd: any[] = [{ isDeleted: { $ne: true } }, ...scoped];
-    if (q.subHubId) {
-      if (req.scope && !req.scope.isMaster && !req.scope.subHubIds.includes(q.subHubId)) {
-        res.status(403).json({ error: "Forbidden", message: "Sub hub not in your scope" });
-        return;
-      }
-      scopeAnd.push({ subHubId: q.subHubId });
-    }
     const channelAnd: any[] = channel === "FTW"
       ? [{ orderId: { $regex: FTW_REGEX } }]
       : channel === "FTS" ? [{ orderId: { $not: FTW_REGEX } }] : [];
@@ -214,7 +205,7 @@ router.get("/overview", async (req: ScopedRequest, res) => {
     // FTW payment funnel (includes soft-deleted failed checkouts)
     let ftwFunnel: any = null;
     if (channel !== "FTS" && !hasItemFilter) {
-      const funnelScope = [...scoped, ...(q.subHubId ? [{ subHubId: q.subHubId }] : []), ...customerAnd];
+      const funnelScope = [...scoped, ...customerAnd];
       const rows = await orders.aggregate([
         { $match: { $and: [...funnelScope, { orderId: { $regex: FTW_REGEX } }, { createdAt: createdRange }] } },
         { $group: { _id: { ps: "$paymentStatus", cl: "$ftwPaymentCleanupReason" }, n: { $sum: 1 }, value: { $sum: "$total" } } },
@@ -232,11 +223,15 @@ router.get("/overview", async (req: ScopedRequest, res) => {
       ftwFunnel = { ...f, successRate: f.attempts ? Math.round((f.paid / f.attempts) * 1000) / 10 : 0 };
     }
 
-    // Wallet snapshot + registered customers
+    // Wallet snapshot is limited to customers whose orders are in the
+    // signed-in admin's hub scope; non-master admins must not see global totals.
     let wallet: any = null;
     try {
       const cc = (await getCustomersConnection()).db!.collection("customers");
-      const w = await cc.aggregate([{ $group: {
+      const walletCustomerFilter = req.scope?.isMaster
+        ? {}
+        : { _id: { $in: customerHistory.map((h) => String(h.key).startsWith("id:") ? h.key.slice(3) : "").filter(mongoose.isValidObjectId).map((id) => new mongoose.Types.ObjectId(id)) } };
+      const w = await cc.aggregate([{ $match: walletCustomerFilter }, { $group: {
         _id: null, total: { $sum: "$walletBalance" },
         withBalance: { $sum: { $cond: [{ $gt: ["$walletBalance", 0] }, 1, 0] } }, registered: { $sum: 1 },
       } }]).toArray();
