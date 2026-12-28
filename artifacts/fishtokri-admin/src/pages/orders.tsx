@@ -2204,15 +2204,15 @@ export default function Orders() {
           : { name: p.name, quantity: Number(p.quantity) || 0, price: Number(p.price) || 0 };
       }),
     ];
-    const offers = activeCoupons.slice(0, 3).map((c) => {
+    const offers = activeCoupons.filter((c) => c.visibleOnWebsite !== false).slice(0, 3).map((c) => {
         const min = Number(c.minOrderAmount) || 0;
         const title = String(c.title || c.code || "Offer");
         const discountValue = Number(c.discountValue) || 0;
         const discount = c.type === "percentage" ? `${discountValue}% off` : `\u20B9${discountValue} off`;
         const adminDescription = String(c.description || "").trim();
-        const detail = adminDescription || (
-          min > 0 ? `${discount} on bills above \u20B9${Math.ceil(min)}.` : `${discount} on eligible bills.`
-        );
+      const minOrder = min > 0 ? `Minimum order \u20B9${Math.ceil(min)}` : "On eligible orders";
+      const couponCode = c.code ? `Code ${String(c.code).trim()}` : "";
+      const detail = [discount, minOrder, couponCode, adminDescription].filter(Boolean).join(" \u00b7 ");
         return { title, detail };
       });
     const inCart = new Set(selectedProducts.map((p) => String(p.productId)));
@@ -2228,8 +2228,8 @@ export default function Orders() {
     const walletApplied = useWallet ? Math.min(walletBalance, newOrderTotal) : 0;
     const usesUpi = orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid;
     const amountDue = usesUpi ? Math.max(0, newOrderTotal - walletApplied) : newOrderTotal;
-    return { customer, items, subtotal: itemsSubtotal, total: newOrderTotal, amountDue, offers, suggestions };
-  }, [orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone, useWallet, orderDeliveryType, mainPaymentMode, takeawayUnpaid]);
+    return { customer, subHubId: selectedSubHubId, items, subtotal: itemsSubtotal, total: newOrderTotal, amountDue, offers, suggestions };
+  }, [selectedSubHubId, orderItems, selectedProducts, activeCoupons, itemsSubtotal, newOrderTotal, subHubProducts, stockOf, chosenCustomer, newCustomer.name, newCustomer.phone, useWallet, orderDeliveryType, mainPaymentMode, takeawayUnpaid]);
   // Only the active new-order POS page owns the counter display. The Orders
   // list shares this component and has an empty form state; pushing from there
   // would incorrectly clear the live customer screen during navigation.

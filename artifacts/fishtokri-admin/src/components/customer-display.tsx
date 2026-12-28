@@ -29,6 +29,11 @@ const inr = (n: number) =>
   "\u20B9" + (Number.isFinite(n) ? n : 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const qty = (q: number, unit?: string) => `${Number.isInteger(q) ? q : q.toFixed(2)}${unit ? " " + unit : ""}`;
+const customerImageUrl = (url?: string) => {
+  if (!url) return undefined;
+  if (/^https?:\/\//i.test(url) || url.startsWith("/")) return url;
+  return `/${url}`;
+};
 
 function isPaid(s: string) {
   return ["paid", "success", "confirmed", "completed", "complete"].includes(s.toLowerCase());
@@ -63,7 +68,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
 
       {!connected && (
         <div className="cd-banner" data-testid="status-disconnected">
-          Counter connection lost. Your bill will reappear here shortly.
+          Connection interrupted. The last bill stays visible while the display reconnects.
         </div>
       )}
 
@@ -137,7 +142,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
                     <div className="cd-cards">
                     {suggestions.slice(0, 4).map((x, i) => (
                       <div key={i} className="cd-card" data-testid={`card-suggestion-${i}`}>
-                        {x.imageUrl ? <img src={x.imageUrl} alt={x.name} /> : <div className="cd-card-ph" aria-hidden>🐟</div>}
+                        {x.imageUrl ? <img src={customerImageUrl(x.imageUrl)} alt={x.name} /> : <div className="cd-card-ph" aria-hidden>🐟</div>}
                         <p className="cd-sug-n">{x.name}</p>
                         <p className="cd-sug-p">
                           <b>{inr(x.price)}</b>{x.unit ? ` / ${x.unit}` : ""}
@@ -150,7 +155,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
                 {suggestions.length === 0 && (
                   <div className="cd-block" data-testid="section-fresh-picks-empty">
                     <p className="cd-kicker">Fresh picks for you</p>
-                    <p className="cd-sub">No in-stock products are available right now.</p>
+                    <p className="cd-sub">No other in-stock products are available right now.</p>
                   </div>
                 )}
                 {offers.length > 0 && (

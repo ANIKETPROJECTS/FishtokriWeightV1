@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export type CdCustomer = { name: string; phone: string };
 export type CdPayload = {
   customer?: CdCustomer;
+  subHubId?: string;
   items: { name: string; quantity: number; price: number; unit?: string }[];
   subtotal: number;
   total: number;
@@ -119,6 +120,21 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     if (!active) return;
     const i = setInterval(push, 3000);
     return () => clearInterval(i);
+  }, [active, push]);
+
+  useEffect(() => {
+    if (!active) return;
+    const syncWhenVisible = () => {
+      if (document.visibilityState === "visible") void push();
+    };
+    document.addEventListener("visibilitychange", syncWhenVisible);
+    window.addEventListener("focus", syncWhenVisible);
+    window.addEventListener("pageshow", syncWhenVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", syncWhenVisible);
+      window.removeEventListener("focus", syncWhenVisible);
+      window.removeEventListener("pageshow", syncWhenVisible);
+    };
   }, [active, push]);
 
   // While a QR is pending, poll the server-verified state.

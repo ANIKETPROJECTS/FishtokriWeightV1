@@ -36,7 +36,10 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
             amount: d.payment?.amount,
             message: d.payment?.message,
           } as any,
-          connected: !!d.connected,
+          // A successful state response means the customer display can reach
+          // its sync service. The POS heartbeat can be throttled in a hidden
+          // browser tab, so it must not be treated as a broken display link.
+          connected: true,
           customer: d.customer,
         });
       } catch {
