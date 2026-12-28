@@ -74,7 +74,7 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
             <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg>
           </div>
           <h1>Payment received</h1>
-          <p className="cd-success-amt" data-testid="text-paid-total">{inr(total)}</p>
+          <p className="cd-success-amt" data-testid="text-paid-total">{inr(Number(payment.amount) || total)}</p>
           <p className="cd-sub">{payment.message || "Thank you for shopping at FishKaata. See you at the counter again."}</p>
         </section>
       ) : (

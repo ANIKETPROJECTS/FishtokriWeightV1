@@ -20,6 +20,7 @@ export type CdPayment = {
   paymentId?: string;
   message?: string;
 };
+export type CdCheckoutPayment = { amount: number };
 
 const KEY = "fishkaata_counter_token";
 const base = () => (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
@@ -60,7 +61,7 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const merged: CdPayload = placed && Date.now() < placed.until && payload.items.length === 0 ? { ...payload, customer: placed.customer } : payload;
   const latest = useRef(merged);
   latest.current = merged;
-  const announce = useCallback(async (customer: CdCustomer) => {
+  const announce = useCallback(async (customer: CdCustomer, checkoutPayment?: CdCheckoutPayment) => {
     setPlaced({ customer, until: Date.now() + 20000 });
     const clearedCart: CdPayload = {
       ...latest.current,
@@ -75,7 +76,12 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
       const response = await fetch(`${base()}/${token}/push`, {
         method: "POST",
         headers: auth(),
-        body: JSON.stringify({ ...clearedCart, clearDisplay: true }),
+        body: JSON.stringify({
+          ...clearedCart,
+          ...(checkoutPayment
+            ? { checkoutComplete: true, paidAmount: checkoutPayment.amount }
+            : { clearDisplay: true }),
+        }),
       });
       if (response.ok) setPayment(normalizePayment((await response.json()).payment ?? { status: "none" }));
     } catch {

@@ -8,6 +8,7 @@ import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 
 const router = Router();
 const STALE_MS = 10_000;
+const PAID_DISPLAY_MS = 5_000;
 
 type Payment = {
   status: "none" | "pending" | "paid" | "failed";
@@ -81,7 +82,16 @@ router.post("/:token/push", requireAuth, (req, res) => {
     })),
   };
   s.lastPush = Date.now();
-  if (b.clearDisplay === true) {
+  if (b.checkoutComplete === true) {
+    s.payment = {
+      status: "paid",
+      kind: "manual",
+      amount: Math.max(0, num(b.paidAmount)),
+      message: "Payment received. Thank you for shopping at FishKaata.",
+      paidAt: Date.now(),
+      lastCheck: 0,
+    };
+  } else if (b.clearDisplay === true) {
     s.payment = NO_PAY();
   } else {
     const p = s.payment;
@@ -89,9 +99,10 @@ router.post("/:token/push", requireAuth, (req, res) => {
       s.payment = NO_PAY(); // bill changed; QR no longer valid
     }
     if (p.status === "paid") {
-      // Reset after the thank-you has been visible, or if the paid screen stays idle too long.
-      if (items.length === 0 && p.paidAt && Date.now() - p.paidAt > 8000) s.payment = NO_PAY();
-      else if (p.paidAt && Date.now() - p.paidAt > 180_000) s.payment = NO_PAY();
+      // A new sale starts clean; otherwise show the thank-you briefly.
+      if (items.length > 0 || (p.paidAt && Date.now() - p.paidAt >= PAID_DISPLAY_MS)) {
+        s.payment = NO_PAY();
+      }
     }
   }
   res.json({ ok: true, payment: publicPay(s.payment) });
@@ -167,6 +178,9 @@ router.get("/:token/state", async (req, res) => {
   const { token } = req.params;
   if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
   const s = getOrCreate(token);
+  if (s.payment.status === "paid" && s.payment.paidAt && Date.now() - s.payment.paidAt >= PAID_DISPLAY_MS) {
+    s.payment = NO_PAY();
+  }
   res.set("Cache-Control", "no-store");
   const connected = s.cart.items.length === 0 || Date.now() - s.lastPush < STALE_MS;
   res.json({ ...s.cart, payment: publicPay(s.payment), connected });
