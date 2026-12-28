@@ -54,7 +54,27 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const merged: CdPayload = placed && Date.now() < placed.until && payload.items.length === 0 ? { ...payload, customer: placed.customer } : payload;
   const latest = useRef(merged);
   latest.current = merged;
-  const announce = useCallback((customer: CdCustomer) => setPlaced({ customer, until: Date.now() + 20000 }), []);
+  const announce = useCallback((customer: CdCustomer) => {
+    setPlaced({ customer, until: Date.now() + 20000 });
+    const clearedCart: CdPayload = {
+      ...latest.current,
+      customer,
+      items: [],
+      subtotal: 0,
+      total: 0,
+      amountDue: 0,
+      offers: [],
+      suggestions: [],
+    };
+    latest.current = clearedCart;
+    void fetch(`${base()}/${token}/push`, {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({ ...clearedCart, clearDisplay: true }),
+    }).then(async (response) => {
+      if (response.ok) setPayment(normalizePayment((await response.json()).payment ?? { status: "none" }));
+    }).catch(() => {});
+  }, [token]);
 
   const push = useCallback(async () => {
     try {

@@ -83,6 +83,100 @@ function getBase() {
   return import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 }
 
+const POS_CART_DRAFT_KEY = "fishkaata_pos_cart_draft_v1";
+
+type PosSelectedProduct = {
+  productId: string;
+  name: string;
+  price: number;
+  unit: string;
+  quantity: number;
+  isCombo?: boolean;
+  partNote?: string;
+  partName?: string;
+  batchId?: string;
+};
+type PosOrderItem = { name: string; price: string; quantity: string; unit: string };
+type PosScaleEntry = {
+  id: string;
+  productId: string;
+  kg: string;
+  grams: string;
+  partNote: string;
+  partName: string;
+  batchId: string;
+  price: number;
+};
+type PosCartDraft = {
+  selectedProducts: PosSelectedProduct[];
+  orderItems: PosOrderItem[];
+  scaleEntries: PosScaleEntry[];
+  orderDeliveryType: "delivery" | "takeaway";
+  posProductMode: "normal" | "preorder";
+  mainPaymentMode: "upi" | "cash" | "card";
+  takeawayUnpaid: boolean;
+};
+
+function readPosCartDraft(): PosCartDraft | null {
+  try {
+    const raw = localStorage.getItem(POS_CART_DRAFT_KEY);
+    if (!raw) return null;
+    const stored = JSON.parse(raw);
+    const selectedProducts: PosSelectedProduct[] = (Array.isArray(stored.selectedProducts) ? stored.selectedProducts : [])
+      .filter((item: any) =>
+        item && typeof item.productId === "string" && typeof item.name === "string" &&
+        Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0,
+      )
+      .map((item: any) => ({
+        productId: item.productId,
+        name: item.name,
+        price: Number(item.price) || 0,
+        unit: String(item.unit ?? ""),
+        quantity: Number(item.quantity),
+        ...(item.isCombo ? { isCombo: true } : {}),
+        ...(typeof item.partNote === "string" ? { partNote: item.partNote } : {}),
+        ...(typeof item.partName === "string" ? { partName: item.partName } : {}),
+        ...(typeof item.batchId === "string" ? { batchId: item.batchId } : {}),
+      }));
+    const orderItems: PosOrderItem[] = (Array.isArray(stored.orderItems) ? stored.orderItems : [])
+      .filter((item: any) => item && typeof item.name === "string")
+      .map((item: any) => ({
+        name: item.name,
+        price: String(item.price ?? ""),
+        quantity: String(item.quantity ?? ""),
+        unit: String(item.unit ?? ""),
+      }));
+    const scaleEntries: PosScaleEntry[] = (Array.isArray(stored.scaleEntries) ? stored.scaleEntries : [])
+      .filter((item: any) => item && typeof item.id === "string" && typeof item.productId === "string")
+      .map((item: any) => ({
+        id: item.id,
+        productId: item.productId,
+        kg: String(item.kg ?? ""),
+        grams: String(item.grams ?? ""),
+        partNote: String(item.partNote ?? ""),
+        partName: String(item.partName ?? ""),
+        batchId: String(item.batchId ?? ""),
+        price: Number(item.price) || 0,
+      }));
+    if (selectedProducts.length === 0 && orderItems.length === 0 && scaleEntries.length === 0) return null;
+    return {
+      selectedProducts,
+      orderItems,
+      scaleEntries,
+      orderDeliveryType: stored.orderDeliveryType === "delivery" ? "delivery" : "takeaway",
+      posProductMode: stored.posProductMode === "preorder" ? "preorder" : "normal",
+      mainPaymentMode: ["upi", "cash", "card"].includes(stored.mainPaymentMode) ? stored.mainPaymentMode : "cash",
+      takeawayUnpaid: stored.takeawayUnpaid === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function hasPosCartDraft(draft: PosCartDraft | null): draft is PosCartDraft {
+  return Boolean(draft && (draft.selectedProducts.length || draft.orderItems.length || draft.scaleEntries.length));
+}
+
 // POS edit state can contain hydrated Mongo/React objects from legacy order
 // data. Keep request serialization defensive: the API only needs the plain
 // fields assembled in the payload, and a circular metadata reference must not
@@ -805,6 +899,12 @@ export default function Orders() {
   const isEditPage = location.startsWith("/orders/edit/");
   const editIdFromUrl = isEditPage ? location.replace("/orders/edit/", "") : "";
   const isCreatePage = location === "/orders/new" || location.endsWith("/orders/new") || isEditPage;
+  const [initialPosDraft] = useState<PosCartDraft | null>(() =>
+    isCreatePage && !isEditPage ? readPosCartDraft() : null,
+  );
+  const posDraftHydratedRef = useRef(false);
+  const skipPosDraftWriteRef = useRef(false);
+  const posDraftSaveFailedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<"current" | "history" | "all" | "invoices" | "preorder" | "deleted">("all");
   const [invoiceOrder, setInvoiceOrder] = useState<any | null>(null);
@@ -913,9 +1013,9 @@ export default function Orders() {
   const [customerSearch, setCustomerSearch] = useState("");
   const [chosenCustomer, setChosenCustomer] = useState<any>(null);
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "", email: "", dateOfBirth: "" });
-  const [orderItems, setOrderItems] = useState<{ name: string; price: string; quantity: string; unit: string }[]>([]);
+  const [orderItems, setOrderItems] = useState<PosOrderItem[]>(() => initialPosDraft?.orderItems ?? []);
   // The unified POS editor only creates and edits hub takeaway orders.
-  const [orderDeliveryType, setOrderDeliveryType] = useState<"delivery" | "takeaway">("takeaway");
+  const [orderDeliveryType, setOrderDeliveryType] = useState<"delivery" | "takeaway">(() => initialPosDraft?.orderDeliveryType ?? "takeaway");
   const [orderAddressMode, setOrderAddressMode] = useState<"saved" | "new">("saved");
   const [selectedAddressIdx, setSelectedAddressIdx] = useState<number | null>(null);
   const [editedSavedAddress, setEditedSavedAddress] = useState({ label: "Home", name: "", phone: "", building: "", street: "", area: "", landmark: "", pincode: "", city: "", state: "" });
@@ -941,28 +1041,9 @@ export default function Orders() {
   const [productSearch, setProductSearch] = useState("");
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [pickerCategory, setPickerCategory] = useState<string | null>(null);
-  const [posProductMode, setPosProductMode] = useState<"normal" | "preorder">("normal");
-  const [selectedProducts, setSelectedProducts] = useState<{
-    productId: string;
-    name: string;
-    price: number;
-    unit: string;
-    quantity: number;
-    isCombo?: boolean;
-    partNote?: string;
-    partName?: string;
-    batchId?: string;
-  }[]>([]);
-  const [scaleEntries, setScaleEntries] = useState<{
-    id: string;
-    productId: string;
-    kg: string;
-    grams: string;
-    partNote: string;
-    partName: string;
-    batchId: string;
-    price: number;
-  }[]>([]);
+  const [posProductMode, setPosProductMode] = useState<"normal" | "preorder">(() => initialPosDraft?.posProductMode ?? "normal");
+  const [selectedProducts, setSelectedProducts] = useState<PosSelectedProduct[]>(() => initialPosDraft?.selectedProducts ?? []);
+  const [scaleEntries, setScaleEntries] = useState<PosScaleEntry[]>(() => initialPosDraft?.scaleEntries ?? []);
   const [weighingMode, setWeighingMode] = useState<"manual" | "automated">("manual");
   const [editingWeighedItem, setEditingWeighedItem] = useState<{
     productId: string;
@@ -1023,11 +1104,11 @@ export default function Orders() {
   type PaymentEntry = { mode: string; amount: string; reference: string };
   const [paymentStatus, setPaymentStatus] = useState<"unpaid" | "partial" | "paid">("unpaid");
   const [paymentEntries, setPaymentEntries] = useState<PaymentEntry[]>([]);
-  const [mainPaymentMode, setMainPaymentMode] = useState<"upi" | "cash" | "card">("cash");
+  const [mainPaymentMode, setMainPaymentMode] = useState<"upi" | "cash" | "card">(() => initialPosDraft?.mainPaymentMode ?? "cash");
   const [useWallet, setUseWallet] = useState(false);
   // Takeaway orders default to "paid at pickup" — this flag lets the cashier mark
   // a takeaway order as unpaid when the customer didn't pay at the counter.
-  const [takeawayUnpaid, setTakeawayUnpaid] = useState(false);
+  const [takeawayUnpaid, setTakeawayUnpaid] = useState(() => initialPosDraft?.takeawayUnpaid ?? false);
   // Tracks the walletUsed from the order being edited so the wallet UI remains
   // visible even though the customer's balance was already deducted when the
   // original order was placed.
@@ -1052,6 +1133,11 @@ export default function Orders() {
   const [originalSavedAddress, setOriginalSavedAddress] = useState(emptyAddr);
 
   const resetCreateForm = useCallback(() => {
+    try {
+      localStorage.removeItem(POS_CART_DRAFT_KEY);
+    } catch {
+      // Form reset and order completion must still succeed if browser storage is unavailable.
+    }
     setCustomerMode("existing");
     setCustomerSearch(""); setChosenCustomer(null); setCustomerDropdownOpen(false);
     setNewCustomer({ name: "", phone: "", email: "", dateOfBirth: "" });
@@ -1087,6 +1173,80 @@ export default function Orders() {
     setEditingOrderCustomerId("");
     setEditingOrderId("");
   }, []);
+
+  const openNewOrder = useCallback(() => {
+    const draft = readPosCartDraft();
+    if (hasPosCartDraft(draft)) {
+      skipPosDraftWriteRef.current = true;
+      setSelectedProducts(draft.selectedProducts);
+      setOrderItems(draft.orderItems);
+      setScaleEntries(draft.scaleEntries);
+      setOrderDeliveryType(draft.orderDeliveryType);
+      setPosProductMode(draft.posProductMode);
+      setMainPaymentMode(draft.mainPaymentMode);
+      setTakeawayUnpaid(draft.takeawayUnpaid);
+    } else {
+      resetCreateForm();
+    }
+    setLocation("/orders/new");
+  }, [resetCreateForm, setLocation]);
+
+  // Keep an unfinished POS cart across admin route changes and browser reloads.
+  // Edit-order pages are deliberately excluded; they must load the saved order.
+  useEffect(() => {
+    if (!isCreatePage || isEditPage || editingOrderId) {
+      posDraftHydratedRef.current = false;
+      return;
+    }
+    if (posDraftHydratedRef.current) return;
+    posDraftHydratedRef.current = true;
+
+    const draft = readPosCartDraft();
+    if (!hasPosCartDraft(draft)) return;
+    skipPosDraftWriteRef.current = true;
+    setSelectedProducts(draft.selectedProducts);
+    setOrderItems(draft.orderItems);
+    setScaleEntries(draft.scaleEntries);
+    setOrderDeliveryType(draft.orderDeliveryType);
+    setPosProductMode(draft.posProductMode);
+    setMainPaymentMode(draft.mainPaymentMode);
+    setTakeawayUnpaid(draft.takeawayUnpaid);
+  }, [isCreatePage, isEditPage, editingOrderId]);
+
+  useEffect(() => {
+    if (!isCreatePage || isEditPage || editingOrderId || !posDraftHydratedRef.current) return;
+    if (skipPosDraftWriteRef.current) {
+      skipPosDraftWriteRef.current = false;
+      return;
+    }
+
+    const draft: PosCartDraft = {
+      selectedProducts,
+      orderItems,
+      scaleEntries,
+      orderDeliveryType,
+      posProductMode,
+      mainPaymentMode,
+      takeawayUnpaid,
+    };
+    try {
+      if (hasPosCartDraft(draft)) localStorage.setItem(POS_CART_DRAFT_KEY, JSON.stringify(draft));
+      else localStorage.removeItem(POS_CART_DRAFT_KEY);
+      posDraftSaveFailedRef.current = false;
+    } catch {
+      if (!posDraftSaveFailedRef.current) {
+        posDraftSaveFailedRef.current = true;
+        toast({
+          title: "Could not save the unfinished POS order",
+          description: "Keep this POS page open until the order is placed.",
+          variant: "destructive",
+        });
+      }
+    }
+  }, [
+    isCreatePage, isEditPage, editingOrderId, selectedProducts, orderItems, scaleEntries,
+    orderDeliveryType, posProductMode, mainPaymentMode, takeawayUnpaid, toast,
+  ]);
 
   useEffect(() => {
     if (!isCreatePage) return;
@@ -3592,7 +3752,7 @@ export default function Orders() {
           )}
 
           <button
-            onClick={() => { resetCreateForm(); setLocation("/orders/new"); }}
+            onClick={openNewOrder}
             className="ml-auto flex-shrink-0 flex items-center gap-1.5 h-9 px-4 rounded-full text-sm font-semibold bg-[#1A56DB] hover:bg-[#1447B4] text-white shadow-sm transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> New Order

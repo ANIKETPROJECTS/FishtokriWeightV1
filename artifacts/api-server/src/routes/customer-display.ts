@@ -81,14 +81,18 @@ router.post("/:token/push", requireAuth, (req, res) => {
     })),
   };
   s.lastPush = Date.now();
-  const p = s.payment;
-  if (p.status === "pending" && Math.round(Number(s.cart.amountDue ?? total) * 100) !== Math.round(p.amount * 100)) {
-    s.payment = NO_PAY(); // bill changed; QR no longer valid
-  }
-  if (p.status === "paid") {
-    // reset after the order is saved (cart emptied) once the thank-you has been visible
-    if (items.length === 0 && p.paidAt && Date.now() - p.paidAt > 8000) s.payment = NO_PAY();
-    else if (p.paidAt && Date.now() - p.paidAt > 180_000) s.payment = NO_PAY();
+  if (b.clearDisplay === true) {
+    s.payment = NO_PAY();
+  } else {
+    const p = s.payment;
+    if (p.status === "pending" && Math.round(Number(s.cart.amountDue ?? total) * 100) !== Math.round(p.amount * 100)) {
+      s.payment = NO_PAY(); // bill changed; QR no longer valid
+    }
+    if (p.status === "paid") {
+      // Reset after the thank-you has been visible, or if the paid screen stays idle too long.
+      if (items.length === 0 && p.paidAt && Date.now() - p.paidAt > 8000) s.payment = NO_PAY();
+      else if (p.paidAt && Date.now() - p.paidAt > 180_000) s.payment = NO_PAY();
+    }
   }
   res.json({ ok: true, payment: publicPay(s.payment) });
 });
