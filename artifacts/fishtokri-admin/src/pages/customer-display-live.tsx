@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import CustomerDisplay, { type CustomerDisplayState } from "@/components/customer-display";
 
 const EMPTY: CustomerDisplayState = {
-  items: [], subtotal: 0, total: 0, offers: [], suggestions: [], payment: { status: "idle" }, connected: false,
+  items: [], subtotal: 0, total: 0, offers: [], suggestions: [], payment: { status: "idle" }, connected: true,
 };
 
 export default function CustomerDisplayLive({ token }: { token: string }) {
@@ -10,13 +10,18 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
 
   useEffect(() => {
     let stop = false;
+    let inFlight = false;
+    let consecutiveFailures = 0;
     const base = (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
     const tick = async () => {
+      if (stop || inFlight) return;
+      inFlight = true;
       try {
         const r = await fetch(`${base}/${encodeURIComponent(token)}/state`, { cache: "no-store" });
         if (!r.ok) throw new Error();
         const d = await r.json();
         if (stop) return;
+        consecutiveFailures = 0;
         setState({
           items: d.items ?? [], subtotal: d.subtotal ?? 0, total: d.total ?? 0, amountDue: d.amountDue,
           offers: d.offers ?? [], suggestions: d.suggestions ?? [],
@@ -35,11 +40,16 @@ export default function CustomerDisplayLive({ token }: { token: string }) {
           customer: d.customer,
         });
       } catch {
-        if (!stop) setState((s) => ({ ...s, connected: false }));
+        consecutiveFailures += 1;
+        if (!stop && consecutiveFailures >= 3) {
+          setState((s) => ({ ...s, connected: false }));
+        }
+      } finally {
+        inFlight = false;
       }
     };
     tick();
-    const i = setInterval(tick, 1000);
+    const i = setInterval(tick, 500);
     return () => { stop = true; clearInterval(i); };
   }, [token]);
   return <CustomerDisplay state={state} />;

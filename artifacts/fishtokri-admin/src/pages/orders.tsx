@@ -988,6 +988,10 @@ export default function Orders() {
   const [deletingOrder, setDeletingOrder] = useState<any>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  // Permanently delete an order from the Deleted tab
+  const [permanentlyDeletingOrder, setPermanentlyDeletingOrder] = useState<any>(null);
+  const [confirmingPermanentDelete, setConfirmingPermanentDelete] = useState(false);
+
   // Restore order (from Deleted tab)
   const [restoringOrderId, setRestoringOrderId] = useState<string | null>(null);
 
@@ -1475,7 +1479,7 @@ export default function Orders() {
     return () => clearInterval(id);
   }, [isCreatePage, selectedSubHubId, orderDate]);
 
-  // Poll products every 1 s so stock/price changes in the DB appear without a page refresh.
+  // Poll products and coupons so customer-display picks and offers follow Admin changes.
   useEffect(() => {
     if (!isCreatePage || !selectedSubHubId) return;
     const id = setInterval(() => {
@@ -1485,6 +1489,9 @@ export default function Orders() {
       apiFetch(`/api/sub-hubs/${selectedSubHubId}/menu/combos`)
         .then((d) => setSubHubCombos(d.combos ?? []))
         .catch(() => {/* silent – keep existing combos */});
+      apiFetch(`/api/sub-hubs/${selectedSubHubId}/menu/coupons`)
+        .then((d) => setCoupons(d.coupons ?? []))
+        .catch(() => {/* silent – keep existing offers */});
     }, 1000);
     return () => clearInterval(id);
   }, [isCreatePage, selectedSubHubId]);
@@ -2197,18 +2204,19 @@ export default function Orders() {
           : { name: p.name, quantity: Number(p.quantity) || 0, price: Number(p.price) || 0 };
       }),
     ];
-    const offers = activeCoupons
-      .filter((c) => (Number(c.minOrderAmount) || 0) > 0)
-      .slice(0, 3)
-      .map((c) => {
+    const offers = activeCoupons.slice(0, 3).map((c) => {
         const min = Number(c.minOrderAmount) || 0;
         const title = String(c.title || c.code || "Offer");
-        return itemsSubtotal >= min
-          ? { title, detail: "Unlocked - ask at the counter to apply this offer." }
-          : { title, detail: `Add \u20B9${Math.ceil(min - itemsSubtotal)} more to unlock this offer.` };
+        const discountValue = Number(c.discountValue) || 0;
+        const discount = c.type === "percentage" ? `${discountValue}% off` : `\u20B9${discountValue} off`;
+        const adminDescription = String(c.description || "").trim();
+        const detail = adminDescription || (
+          min > 0 ? `${discount} on bills above \u20B9${Math.ceil(min)}.` : `${discount} on eligible bills.`
+        );
+        return { title, detail };
       });
     const inCart = new Set(selectedProducts.map((p) => String(p.productId)));
-    const suggestions = items.length === 0 ? [] : subHubProducts
+    const suggestions = subHubProducts
       .filter((p) => !inCart.has(String(p._id)) && Number(p.price) > 0 && stockOf(String(p._id)) > 0)
       .slice(0, 4)
       .map((p) => ({ name: String(p.name), price: Number(p.price), unit: p.unit || undefined, imageUrl: p.imageUrl || undefined }));
@@ -2240,7 +2248,7 @@ export default function Orders() {
   const autoQrWanted = !editingOrderId && orderDeliveryType === "takeaway" && mainPaymentMode === "upi" && !takeawayUnpaid && customerDisplayPayload.amountDue >= 1 && customerDisplay.payment.status === "none" && !customerDisplay.error;
   useEffect(() => {
     if (!autoQrWanted || customerDisplay.busy) return;
-    const t = setTimeout(() => { void customerDisplay.requestQr(); }, 1200);
+    const t = setTimeout(() => { void customerDisplay.requestQr(); }, 200);
     return () => clearTimeout(t);
   }, [autoQrWanted, newOrderTotal, customerDisplay.busy, customerDisplay.error]);
 
@@ -2680,7 +2688,7 @@ export default function Orders() {
       const savedOrder: any = await apiFetch(url, { method, body: stringifyRequestBody(payload) });
       if (!activeEditingOrderId) {
         const o = savedOrder?.order ?? savedOrder?.data ?? savedOrder;
-        customerDisplay.announce({
+        await customerDisplay.announce({
           name: customerName,
           phone,
           orderId: o?.orderId ? displayOrderId(o.orderId, o, undefined) : "",
@@ -3558,6 +3566,23 @@ export default function Orders() {
     } finally { setRestoringOrderId(null); }
   };
 
+  const handlePermanentDeleteOrder = async () => {
+    if (!permanentlyDeletingOrder) return;
+    setConfirmingPermanentDelete(true);
+    try {
+      await apiFetch(`/api/orders/${permanentlyDeletingOrder._id}/permanent`, { method: "DELETE" });
+      toast({ title: "Order permanently deleted", description: "It has been removed from Deleted orders and cannot be restored." });
+      setOrders((prev) => prev.filter((order) => String(order._id) !== String(permanentlyDeletingOrder._id)));
+      setPermanentlyDeletingOrder(null);
+      load(true);
+      loadStats();
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setConfirmingPermanentDelete(false);
+    }
+  };
+
   const clearFilters = () => {
     setSearch(""); setStatusFilter(""); setDeliveryTypeFilter("");
     setDateFrom(""); setDateTo(""); setSortField("createdAt"); setSortDir("desc");
@@ -3967,11 +3992,22 @@ export default function Orders() {
                             <>
                               <button
                                 title="Restore Order"
+                                data-testid={`button-restore-order-${String(o._id)}`}
                                 onClick={() => handleRestoreOrder(o)}
                                 disabled={restoringOrderId === String(o._id)}
                                 className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-emerald-50 transition-colors disabled:opacity-50"
                               >
                                 <RotateCcw className="w-[18px] h-[18px] text-emerald-600" />
+                              </button>
+                              <button
+                                title="Permanently delete order"
+                                aria-label={`Permanently delete order for ${o.customerName || "customer"}`}
+                                data-testid={`button-permanently-delete-order-${String(o._id)}`}
+                                onClick={() => setPermanentlyDeletingOrder(o)}
+                                disabled={confirmingPermanentDelete}
+                                className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-red-50 transition-colors disabled:opacity-50"
+                              >
+                                <Trash2 className="w-[18px] h-[18px] text-red-600" />
                               </button>
                             </>
                           ) : (
@@ -4167,6 +4203,60 @@ export default function Orders() {
                   className="bg-red-600 hover:bg-red-700 h-9 text-white"
                 >
                   {confirmingDelete ? "Moving..." : "Move to Deleted"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Permanent Delete Confirmation Dialog */}
+      <Dialog
+        open={!!permanentlyDeletingOrder}
+        onOpenChange={(open) => {
+          if (!open && !confirmingPermanentDelete) setPermanentlyDeletingOrder(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          {permanentlyDeletingOrder && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-red-600 flex items-center gap-2">
+                  <Trash2 className="w-4 h-4" />
+                  Permanently Delete Order
+                </DialogTitle>
+              </DialogHeader>
+              <div className="py-2 space-y-3">
+                <p className="text-sm text-gray-700">
+                  Permanently remove the deleted order for{" "}
+                  <span className="font-semibold text-[#162B4D]">
+                    {permanentlyDeletingOrder.customerName || "this customer"}
+                  </span>
+                  ?
+                </p>
+                <div className="bg-red-50 border border-red-100 rounded-xl p-3">
+                  <p className="text-xs text-red-700 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    This cannot be undone. The order will no longer be available to restore.
+                  </p>
+                </div>
+              </div>
+              <DialogFooter className="gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setPermanentlyDeletingOrder(null)}
+                  disabled={confirmingPermanentDelete}
+                  className="h-9"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handlePermanentDeleteOrder}
+                  disabled={confirmingPermanentDelete}
+                  className="bg-red-600 hover:bg-red-700 h-9 text-white"
+                  data-testid="button-confirm-permanent-order-delete"
+                >
+                  {confirmingPermanentDelete ? "Deleting..." : "Permanently Delete"}
                 </Button>
               </DialogFooter>
             </>
@@ -4449,9 +4539,10 @@ export default function Orders() {
         {/* ══ TOP HEADER ══ */}
         <div className="flex-shrink-0 bg-[#364F9F] flex items-center gap-3 px-4 h-14">
           <button
-            onClick={() => { if (!creatingSaving) { setLocation("/orders"); resetCreateForm(); } }}
+            onClick={() => { if (!creatingSaving) setLocation("/orders"); }}
             disabled={creatingSaving}
             className="flex items-center gap-1.5 text-white transition-colors flex-shrink-0"
+            data-testid="button-leave-pos"
           >
             <ChevronLeft className="w-5 h-5" />
             <span className="text-sm font-medium hidden sm:inline">Orders</span>

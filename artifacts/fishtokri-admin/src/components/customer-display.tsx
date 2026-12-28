@@ -25,18 +25,6 @@ export type CustomerDisplayState = {
   customer?: { name: string; phone: string; orderId: string };
 };
 
-const SAMPLE_OFFERS: CustomerDisplayOffer[] = [
-  { title: "Spend \u20B91,500, save \u20B9150", detail: "Instant discount on bills above \u20B91,500." },
-  { title: "Buy 1 kg Pomfret", detail: "Get 500 g cleaned Prawns FREE." },
-  { title: "Spend \u20B93,000, save \u20B9400", detail: "Our biggest saving of the day." },
-];
-const SAMPLE_PRODUCTS: (CustomerDisplaySuggestion & { was?: number; emoji: string })[] = [
-  { imageUrl: `${import.meta.env.BASE_URL}display/pomfret.jpg`, name: "Fresh Pomfret", price: 899, was: 999, unit: "kg", emoji: "\uD83D\uDC1F" },
-  { imageUrl: `${import.meta.env.BASE_URL}display/prawns.jpg`, name: "Tiger Prawns", price: 749, was: 849, unit: "kg", emoji: "\uD83E\uDD90" },
-  { imageUrl: `${import.meta.env.BASE_URL}display/surmai.jpg`, name: "Surmai Steaks", price: 999, was: 1099, unit: "kg", emoji: "\uD83C\uDF63" },
-  { imageUrl: `${import.meta.env.BASE_URL}display/chicken.jpg`, name: "Boneless Chicken", price: 349, was: 399, unit: "kg", emoji: "\uD83C\uDF57" },
-];
-
 const inr = (n: number) =>
   "\u20B9" + (Number.isFinite(n) ? n : 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -144,29 +132,44 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
               </div>
             ) : (
               <>
-                <div className="cd-block">
-                  <p className="cd-kicker">Fresh picks for you</p>
-                  <div className="cd-cards">
-                    {(suggestions.length > 0 ? suggestions.slice(0, 4).map((x) => ({ ...x, was: undefined as number | undefined, emoji: "\uD83D\uDC1F" })) : SAMPLE_PRODUCTS).map((x, i) => (
+                {suggestions.length > 0 && (
+                  <div className="cd-block" data-testid="section-fresh-picks">
+                    <p className="cd-kicker">Fresh picks for you</p>
+                    <div className="cd-cards">
+                    {suggestions.slice(0, 4).map((x, i) => (
                       <div key={i} className="cd-card" data-testid={`card-suggestion-${i}`}>
-                        {x.imageUrl ? <img src={x.imageUrl} alt={x.name} /> : <div className="cd-card-ph" aria-hidden>{x.emoji}</div>}
+                        {x.imageUrl ? <img src={x.imageUrl} alt={x.name} /> : <div className="cd-card-ph" aria-hidden>🐟</div>}
                         <p className="cd-sug-n">{x.name}</p>
                         <p className="cd-sug-p">
                           <b>{inr(x.price)}</b>{x.unit ? ` / ${x.unit}` : ""}
-                          {x.was ? <s>{inr(x.was)}</s> : null}
                         </p>
                       </div>
                     ))}
-                  </div>
-                </div>
-                <div className="cd-block">
-                  <p className="cd-kicker">Offers today</p>
-                  {(offers.length > 0 ? offers : SAMPLE_OFFERS).slice(0, 2).map((o, i) => (
-                    <div key={i} className="cd-offer" data-testid={`card-offer-${i}`}>
-                      <strong>{o.title}</strong><span>{o.detail}</span>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
+                {suggestions.length === 0 && (
+                  <div className="cd-block" data-testid="section-fresh-picks-empty">
+                    <p className="cd-kicker">Fresh picks for you</p>
+                    <p className="cd-sub">No in-stock products are available right now.</p>
+                  </div>
+                )}
+                {offers.length > 0 && (
+                  <div className="cd-block" data-testid="section-admin-offers">
+                    <p className="cd-kicker">Offers today</p>
+                    {offers.slice(0, 2).map((o, i) => (
+                      <div key={i} className="cd-offer" data-testid={`card-offer-${i}`}>
+                        <strong>{o.title}</strong><span>{o.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {offers.length === 0 && (
+                  <div className="cd-block" data-testid="section-admin-offers-empty">
+                    <p className="cd-kicker">Offers today</p>
+                    <p className="cd-sub">No active offers are available right now.</p>
+                  </div>
+                )}
               </>
             )}
           </aside>

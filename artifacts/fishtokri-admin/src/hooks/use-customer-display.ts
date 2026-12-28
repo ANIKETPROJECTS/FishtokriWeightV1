@@ -47,6 +47,12 @@ function getCounterToken(): string {
 
 export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const [token] = useState(getCounterToken);
+  const paymentOperationQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const serializePaymentOperation = useCallback(<T,>(operation: () => Promise<T>) => {
+    const next = paymentOperationQueue.current.then(operation, operation);
+    paymentOperationQueue.current = next.then(() => undefined, () => undefined);
+    return next;
+  }, []);
   const [payment, setPayment] = useState<CdPayment>({ status: "none" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,7 +60,7 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const merged: CdPayload = placed && Date.now() < placed.until && payload.items.length === 0 ? { ...payload, customer: placed.customer } : payload;
   const latest = useRef(merged);
   latest.current = merged;
-  const announce = useCallback((customer: CdCustomer) => {
+  const announce = useCallback(async (customer: CdCustomer) => {
     setPlaced({ customer, until: Date.now() + 20000 });
     const clearedCart: CdPayload = {
       ...latest.current,
@@ -63,17 +69,18 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
       subtotal: 0,
       total: 0,
       amountDue: 0,
-      offers: [],
-      suggestions: [],
     };
     latest.current = clearedCart;
-    void fetch(`${base()}/${token}/push`, {
-      method: "POST",
-      headers: auth(),
-      body: JSON.stringify({ ...clearedCart, clearDisplay: true }),
-    }).then(async (response) => {
+    try {
+      const response = await fetch(`${base()}/${token}/push`, {
+        method: "POST",
+        headers: auth(),
+        body: JSON.stringify({ ...clearedCart, clearDisplay: true }),
+      });
       if (response.ok) setPayment(normalizePayment((await response.json()).payment ?? { status: "none" }));
-    }).catch(() => {});
+    } catch {
+      // A saved order must still complete if the display is offline.
+    }
   }, [token]);
 
   const push = useCallback(async () => {
@@ -111,14 +118,16 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
   const requestQr = useCallback(async () => {
     setBusy(true); setError("");
     try {
-      await push();
-      const r = await fetch(`${base()}/${token}/qr`, { method: "POST", headers: auth(), body: "{}" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.message || "Could not create the payment QR");
-      setPayment(normalizePayment(d));
+      await serializePaymentOperation(async () => {
+        await push();
+        const r = await fetch(`${base()}/${token}/qr`, { method: "POST", headers: auth(), body: "{}" });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || "Could not create the payment QR");
+        setPayment(normalizePayment(d));
+      });
     } catch (e: any) { setError(e.message || "Could not create the payment QR"); }
     finally { setBusy(false); }
-  }, [push, token]);
+  }, [push, serializePaymentOperation, token]);
 
   const confirmPayment = useCallback(async () => {
     setBusy(true);
@@ -137,9 +146,11 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
 
   const cancelQr = useCallback(async () => {
     setError("");
-    await fetch(`${base()}/${token}/cancel`, { method: "POST", headers: auth(), body: "{}" }).catch(() => {});
-    setPayment({ status: "none" });
-  }, [token]);
+    await serializePaymentOperation(async () => {
+      await fetch(`${base()}/${token}/cancel`, { method: "POST", headers: auth(), body: "{}" }).catch(() => {});
+      setPayment({ status: "none" });
+    });
+  }, [serializePaymentOperation, token]);
 
   const screenUrl = `${window.location.origin}${import.meta.env.BASE_URL?.replace(/\/$/, "") || ""}/customer-display/${token}`;
   return { announce, token, payment, error, busy, requestQr, confirmPayment, cancelQr, screenUrl };

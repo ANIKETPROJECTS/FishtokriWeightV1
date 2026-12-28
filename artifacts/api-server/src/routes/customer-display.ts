@@ -168,19 +168,24 @@ router.get("/:token/state", async (req, res) => {
   if (!validToken(token)) return void res.status(400).json({ message: "Invalid token" });
   const s = getOrCreate(token);
   res.set("Cache-Control", "no-store");
-  res.json({ ...s.cart, payment: publicPay(s.payment), connected: Date.now() - s.lastPush < STALE_MS });
+  const connected = s.cart.items.length === 0 || Date.now() - s.lastPush < STALE_MS;
+  res.json({ ...s.cart, payment: publicPay(s.payment), connected });
 });
 
 // Public image endpoint: the QR is intentionally shown to customers on the counter display.
-router.get("/payment-qr-image", async (_req, res) => {
+router.get("/payment-qr-image", async (req, res) => {
   try {
     const settings = await MasterAdminSettings.findOne({ key: "primary" }).select("paymentQr").lean();
     const paymentQr = (settings as any)?.paymentQr;
     if (!paymentQr?.objectName) return void res.status(404).json({ message: "No payment QR is configured." });
+    const version = Number(paymentQr.version) || 0;
+    const etag = `"payment-qr-${version}"`;
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.set("ETag", etag);
+    if (req.headers["if-none-match"] === etag) return void res.status(304).end();
     const qrFilePath = path.join(process.cwd(), "Images", "fishtokri", "qr");
     if (!existsSync(qrFilePath)) return void res.status(404).json({ message: "The saved payment QR file is missing." });
     const imageBytes = await readFile(qrFilePath);
-    res.set("Cache-Control", "no-store");
     res.set("Content-Type", paymentQr.contentType || "image/png");
     res.send(imageBytes);
   } catch {
