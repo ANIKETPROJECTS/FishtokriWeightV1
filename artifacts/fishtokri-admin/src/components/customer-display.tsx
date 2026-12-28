@@ -43,7 +43,7 @@ function isPending(s: string) {
 }
 
 export default function CustomerDisplay({ state }: { state: CustomerDisplayState }) {
-  const { items, subtotal, total, offers, suggestions, payment, connected } = state;
+  const { items, subtotal, total, offers, suggestions, payment } = state;
   const paid = isPaid(payment.status);
   const pending = !paid && (isPending(payment.status) || !!payment.qrUrl);
   const savings = Math.max(0, subtotal - total);
@@ -65,12 +65,6 @@ export default function CustomerDisplay({ state }: { state: CustomerDisplayState
           </div>
         )}
       </header>
-
-      {!connected && (
-        <div className="cd-banner" data-testid="status-disconnected">
-          Connection interrupted. The last bill stays visible while the display reconnects.
-        </div>
-      )}
 
       {paid ? (
         <section className="cd-success" data-testid="status-payment-success">
