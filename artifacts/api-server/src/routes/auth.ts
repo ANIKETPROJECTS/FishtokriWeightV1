@@ -235,7 +235,7 @@ router.post("/login", async (req, res) => {
 router.get("/session", (req, res) => {
   const admin = getAuthenticatedAdmin(req);
   res.json({
-    admin
+    admin: admin
       ? {
           id: admin.adminId,
           email: admin.email,
