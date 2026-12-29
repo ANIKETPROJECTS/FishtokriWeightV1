@@ -11,4 +11,5 @@ export interface LoginRequest {
   email: string;
   password: string;
   loginRole?: LoginRequestLoginRole;
+  rememberMe?: boolean;
 }

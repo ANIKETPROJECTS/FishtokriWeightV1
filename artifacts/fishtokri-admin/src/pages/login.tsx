@@ -41,14 +41,16 @@ export default function Login() {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem("fishtokri_token");
-    if (token) {
-      const admin = (() => {
-        try { return JSON.parse(localStorage.getItem("fishtokri_admin") || "{}"); } catch { return {}; }
-      })();
-      if (admin?.role === "delivery_person") setLocation("/my-deliveries");
-      else setLocation("/dashboard");
-    }
+    let cancelled = false;
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((session) => {
+        if (cancelled || !session?.admin) return;
+        localStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
+        setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [setLocation]);
 
   const isMasterAdmin = role === "master_admin" || !role;
@@ -58,23 +60,13 @@ export default function Login() {
   const roleLabel = isMasterAdmin ? "Master Admin" : isSubHub ? "Sub Hub" : isDelivery ? "Delivery Partner" : "Super Hub";
   const RoleIcon = isMasterAdmin ? ShieldCheck : isSubHub ? Store : isDelivery ? Truck : Warehouse;
 
-  const persistAuth = (token: string, admin: any) => {
+  const persistAuth = (admin: any) => {
     const adminJson = JSON.stringify(admin);
+    localStorage.setItem("fishtokri_admin", adminJson);
     if (rememberMe) {
-      // Long-lived: localStorage only, plus remember email.
-      localStorage.setItem("fishtokri_token", token);
-      localStorage.setItem("fishtokri_admin", adminJson);
       localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-      sessionStorage.removeItem("fishtokri_token");
-      sessionStorage.removeItem("fishtokri_admin");
     } else {
-      // Session-only: sessionStorage is the source of truth; we mirror to
-      // localStorage so the rest of the app keeps working, then a beforeunload
-      // handler in main.tsx clears localStorage on tab close.
-      sessionStorage.setItem("fishtokri_token", token);
       sessionStorage.setItem("fishtokri_admin", adminJson);
-      localStorage.setItem("fishtokri_token", token);
-      localStorage.setItem("fishtokri_admin", adminJson);
       localStorage.removeItem(REMEMBER_EMAIL_KEY);
     }
   };
@@ -83,10 +75,10 @@ export default function Login() {
     e.preventDefault();
     setError(null);
     loginMutation.mutate(
-      { data: { email, password, loginRole } },
+      { data: { email, password, loginRole, rememberMe } },
       {
         onSuccess: (data) => {
-          persistAuth(data.token, data.admin);
+          persistAuth(data.admin);
           if ((data.admin as any).role === "delivery_person") {
             setLocation("/my-deliveries");
           } else {

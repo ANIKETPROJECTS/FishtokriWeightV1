@@ -23,6 +23,7 @@ export interface LoginRequest {
   email: string;
   password: string;
   loginRole?: LoginRequestLoginRole;
+  rememberMe?: boolean;
 }
 
 export interface AdminUser {
@@ -32,7 +33,6 @@ export interface AdminUser {
 }
 
 export interface LoginResponse {
-  token: string;
   admin: AdminUser;
 }
 

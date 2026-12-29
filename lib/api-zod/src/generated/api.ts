@@ -22,11 +22,11 @@ export const HealthCheckResponse = zod.object({
 export const LoginBody = zod.object({
   "email": zod.string(),
   "password": zod.string(),
-  "loginRole": zod.enum(['master_admin', 'super_hub', 'sub_hub', 'delivery_person']).optional()
+  "loginRole": zod.enum(['master_admin', 'super_hub', 'sub_hub', 'delivery_person']).optional(),
+  "rememberMe": zod.boolean().optional()
 })
 
 export const LoginResponse = zod.object({
-  "token": zod.string(),
   "admin": zod.object({
   "id": zod.string(),
   "email": zod.string(),

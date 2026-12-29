@@ -16,14 +16,16 @@ export default function RoleSelect() {
   const [, setLocation] = useLocation();
 
   useEffect(() => {
-    const token = localStorage.getItem("fishtokri_token");
-    if (token) {
-      const admin = (() => {
-        try { return JSON.parse(localStorage.getItem("fishtokri_admin") || "{}"); } catch { return {}; }
-      })();
-      if (admin?.role === "delivery_person") setLocation("/delivery-dashboard");
-      else setLocation("/dashboard");
-    }
+    let cancelled = false;
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((session) => {
+        if (cancelled || !session?.admin) return;
+        localStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
+        setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
   }, [setLocation]);
 
   return (

@@ -628,6 +628,8 @@ components:
             - super_hub
             - sub_hub
             - delivery_person
+        rememberMe:
+          type: boolean
       required:
         - email
         - password
@@ -635,12 +637,9 @@ components:
     LoginResponse:
       type: object
       properties:
-        token:
-          type: string
         admin:
           $ref: "#/components/schemas/AdminUser"
       required:
-        - token
         - admin
 
     AdminUser:

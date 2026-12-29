@@ -21,22 +21,18 @@ type Settings = {
   paymentQr: PaymentQrSettings;
 };
 
-function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
-}
-
 function getBase() {
   return import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 }
 
 async function api(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
-  headers.set("Authorization", `Bearer ${getToken()}`);
   if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   const response = await fetch(`${getBase()}${path}`, {
     ...options,
+    credentials: "same-origin",
     headers,
   });
   const data = await response.json().catch(() => ({}));
@@ -204,7 +200,6 @@ export default function SettingsPage() {
       });
       setSettings(data.settings);
       setForm((current) => ({ ...current, currentPassword: "", newPassword: "" }));
-      if (data.token) localStorage.setItem("fishtokri_token", data.token);
       if (data.admin) localStorage.setItem("fishtokri_admin", JSON.stringify(data.admin));
       toast({ title: "Hub Settings saved", description: "Your hub and login details were updated." });
     } catch (error: any) {

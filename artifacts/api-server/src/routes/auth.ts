@@ -13,7 +13,7 @@ import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 import { MasterAdminPasswordReset } from "../db/models/master-admin-password-reset.js";
 import { SubHub } from "../db/models/sub-hub.js";
 import { SuperHub } from "../db/models/super-hub.js";
-import { requireAuth, requireMasterAdmin, type AuthenticatedRequest } from "../middlewares/auth.js";
+import { requireAuth, requireMasterAdmin, SESSION_COOKIE, type AuthenticatedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
 const paymentQrUpload = multer({
@@ -44,7 +44,27 @@ const loginSchema = z.object({
   email: z.string().min(1),
   password: z.string().min(1),
   loginRole: z.enum(["master_admin", "super_hub", "sub_hub", "delivery_person"]).optional(),
+  rememberMe: z.boolean().optional().default(true),
 });
+
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const sessionCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/api",
+};
+
+function setSessionCookie(res: any, token: string, rememberMe: boolean) {
+  res.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions,
+    ...(rememberMe ? { maxAge: SESSION_MAX_AGE_MS } : {}),
+  });
+}
+
+function clearSessionCookie(res: any) {
+  res.clearCookie(SESSION_COOKIE, sessionCookieOptions);
+}
 
 async function getMasterAdminSettings() {
   let settings = await MasterAdminSettings.findOne({ key: "primary" });
@@ -194,8 +214,9 @@ router.post("/login", async (req, res) => {
         return;
       }
       const admin = { id: "master-admin-1", email: settings.email, name: settings.name, role: "master_admin" };
-      const token = jwt.sign({ adminId: admin.id, email: admin.email, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
-      res.json({ token, admin });
+      const token = jwt.sign({ adminId: admin.id, email: admin.email, name: admin.name, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+      setSessionCookie(res, token, parsed.data.rememberMe);
+      res.json({ admin });
     } catch {
       res.status(500).json({ error: "InternalError", message: "Could not load master admin account" });
     }
@@ -203,6 +224,24 @@ router.post("/login", async (req, res) => {
   }
 
   res.status(403).json({ error: "Forbidden", message: "Only Master Admin login is available." });
+});
+
+router.get("/session", requireAuth as any, (req: AuthenticatedRequest, res) => {
+  res.json({
+    admin: req.admin
+      ? {
+          id: req.admin.adminId,
+          email: req.admin.email,
+          name: req.admin.name || req.admin.email,
+          role: req.admin.role || "",
+        }
+      : null,
+  });
+});
+
+router.post("/logout", (_req, res) => {
+  clearSessionCookie(res);
+  res.status(204).end();
 });
 
 // ─── Master Admin Settings ──────────────────────────────────────────
@@ -293,7 +332,8 @@ router.put("/master-admin/settings", requireAuth as any, requireMasterAdmin as a
       }
     }
     const admin = { id: "master-admin-1", email: settings.email, name: settings.name, role: "master_admin" };
-    const token = jwt.sign({ adminId: admin.id, email: admin.email, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+    const token = jwt.sign({ adminId: admin.id, email: admin.email, name: admin.name, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+    setSessionCookie(res, token, true);
     res.json({
       settings: {
         ...publicSettings(settings),
@@ -307,7 +347,6 @@ router.put("/master-admin/settings", requireAuth as any, requireMasterAdmin as a
             }
           : null,
       },
-      token,
       admin,
     });
   } catch {

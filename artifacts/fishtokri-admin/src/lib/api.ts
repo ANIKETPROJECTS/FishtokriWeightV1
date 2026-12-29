@@ -1,4 +1,4 @@
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 function getBase() { return import.meta.env.BASE_URL?.replace(/\/$/, "") || ""; }
 
 let analyticsAccess = "";
@@ -37,9 +37,9 @@ export function getCurrentAdminScope(): {
 export async function apiFetch(path: string, opts: RequestInit = {}) {
   const res = await fetch(`${getBase()}${path}`, {
     ...opts,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${getToken()}`,
       ...(path.startsWith("/api/analytics/") && !path.startsWith("/api/analytics/unlock") && analyticsAccess
         ? { "X-Analytics-Access": analyticsAccess }
         : {}),

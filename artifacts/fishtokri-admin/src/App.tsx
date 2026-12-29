@@ -1,6 +1,6 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
@@ -84,21 +84,42 @@ function ProtectedRoute({
   allowedRoles?: string[];
 }) {
   const [, setLocation] = useLocation();
-  const token = localStorage.getItem("fishtokri_token");
-  const admin = getStoredAdmin();
-  const role: string | undefined = admin?.role;
+  const [sessionAdmin, setSessionAdmin] = useState<any>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const role: string | undefined = sessionAdmin?.role;
 
   useEffect(() => {
-    if (!token) {
+    let active = true;
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((session) => {
+        if (!active) return;
+        const admin = session?.admin ?? null;
+        setSessionAdmin(admin);
+        if (admin) localStorage.setItem("fishtokri_admin", JSON.stringify(admin));
+        else localStorage.removeItem("fishtokri_admin");
+        setCheckingSession(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSessionAdmin(null);
+        setCheckingSession(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (checkingSession) return;
+    if (!sessionAdmin) {
       setLocation("/");
       return;
     }
     if (allowedRoles && (!role || !allowedRoles.includes(role))) {
       setLocation(homeFor(role));
     }
-  }, [token, role, allowedRoles, setLocation]);
+  }, [checkingSession, sessionAdmin, role, allowedRoles, setLocation]);
 
-  if (!token) return null;
+  if (checkingSession || !sessionAdmin) return null;
   if (allowedRoles && (!role || !allowedRoles.includes(role))) return null;
 
   return (
