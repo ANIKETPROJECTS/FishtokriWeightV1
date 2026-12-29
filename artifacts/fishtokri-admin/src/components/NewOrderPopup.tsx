@@ -15,6 +15,7 @@ export function NewOrderPopup({ queue, onDismiss }: Props) {
     <div style={{
       position: "fixed", bottom: 24, right: 24, zIndex: 99999,
       display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-end",
+      pointerEvents: "auto",
     }}>
       {queue.map(({ order }) => {
         const isTakeaway = String(order.deliveryType ?? "").toLowerCase() === "takeaway";
@@ -22,6 +23,7 @@ export function NewOrderPopup({ queue, onDismiss }: Props) {
         return (
           <div
             key={String(order._id)}
+            data-order-notification="true"
             style={{
               background: "#fff",
               borderRadius: 14,
@@ -38,6 +40,7 @@ export function NewOrderPopup({ queue, onDismiss }: Props) {
               alignItems: "flex-start",
               gap: 12,
               animation: "ftToastIn 0.25s cubic-bezier(0.34,1.56,0.64,1)",
+              pointerEvents: "auto",
             }}
           >
             {/* Icon */}
@@ -72,6 +75,7 @@ export function NewOrderPopup({ queue, onDismiss }: Props) {
                   color: "#fff", border: "none",
                   borderRadius: 8, padding: "6px 18px", fontSize: 12,
                   fontWeight: 700, cursor: "pointer", width: "100%",
+                  pointerEvents: "auto",
                 }}
               >
                 OK

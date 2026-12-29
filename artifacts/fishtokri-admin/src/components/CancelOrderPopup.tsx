@@ -13,10 +13,12 @@ export function CancelOrderPopup({ queue, onDismiss }: Props) {
     <div style={{
       position: "fixed", bottom: 24, left: 24, zIndex: 99999,
       display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start",
+      pointerEvents: "auto",
     }}>
       {queue.map(({ order }) => (
         <div
           key={String(order._id)}
+          data-order-notification="true"
           style={{
             background: "#fff",
             borderRadius: 14,
@@ -29,6 +31,7 @@ export function CancelOrderPopup({ queue, onDismiss }: Props) {
             alignItems: "flex-start",
             gap: 12,
             animation: "ftCancelToastIn 0.25s cubic-bezier(0.34,1.56,0.64,1)",
+            pointerEvents: "auto",
           }}
         >
           {/* Alert icon */}
@@ -65,6 +68,7 @@ export function CancelOrderPopup({ queue, onDismiss }: Props) {
                 background: "#dc2626", color: "#fff", border: "none",
                 borderRadius: 8, padding: "6px 18px", fontSize: 12,
                 fontWeight: 700, cursor: "pointer", width: "100%",
+                pointerEvents: "auto",
               }}
             >
               OK

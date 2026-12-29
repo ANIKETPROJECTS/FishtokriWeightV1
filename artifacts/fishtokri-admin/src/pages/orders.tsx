@@ -6051,6 +6051,11 @@ export default function Orders() {
           side="right"
           className="w-full sm:max-w-[560px] p-0 flex flex-col gap-0 bg-white"
           style={{ fontFamily: "'Poppins', sans-serif" }}
+          onPointerDownOutside={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-order-notification]")) {
+              event.preventDefault();
+            }
+          }}
         >
           {selectedOrder && (
             <>
