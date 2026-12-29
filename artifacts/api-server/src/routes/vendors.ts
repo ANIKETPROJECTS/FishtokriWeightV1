@@ -165,27 +165,27 @@ const inventorySchema = new mongoose.Schema(
 
 // ─── MODELS ───────────────────────────────────────────────────────────────────
 
-function getVendorModel() {
+function getVendorModel(): any {
   if (mongoose.models["Vendor"]) return mongoose.models["Vendor"];
   return mongoose.model("Vendor", vendorSchema, "vendors");
 }
 
-function getPurchaseModel() {
+function getPurchaseModel(): any {
   if (mongoose.models["VendorPurchase"]) return mongoose.models["VendorPurchase"];
   return mongoose.model("VendorPurchase", purchaseSchema, "vendor_purchases");
 }
 
-function getInventoryModel() {
+function getInventoryModel(): any {
   if (mongoose.models["Inventory"]) return mongoose.models["Inventory"];
   return mongoose.model("Inventory", inventorySchema, "inventory");
 }
 
-function getReceiptModel() {
+function getReceiptModel(): any {
   if (mongoose.models["VendorReceipt"]) return mongoose.models["VendorReceipt"];
   return mongoose.model("VendorReceipt", receiptSchema, "vendor_receipts");
 }
 
-function getBankPaymentModel() {
+function getBankPaymentModel(): any {
   if (mongoose.models["BankPayment"]) return mongoose.models["BankPayment"];
   // Define a minimal compatible schema in case banking routes haven't loaded first.
   const s = new mongoose.Schema(
@@ -513,7 +513,7 @@ router.get("/all-purchases", async (req: ScopedRequest, res) => {
       : [];
     const phoneMap = new Map(vendors.map((v: any) => [String(v._id), v.phone || ""]));
 
-    const enriched = purchases.map((p) => {
+    const enriched = purchases.map((p: any) => {
       const s = serializePurchase(p);
       return { ...s, vendorPhone: s.vendorPhone || phoneMap.get(s.vendorId) || "" };
     });

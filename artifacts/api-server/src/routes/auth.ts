@@ -13,7 +13,7 @@ import { MasterAdminSettings } from "../db/models/master-admin-settings.js";
 import { MasterAdminPasswordReset } from "../db/models/master-admin-password-reset.js";
 import { SubHub } from "../db/models/sub-hub.js";
 import { SuperHub } from "../db/models/super-hub.js";
-import { requireAuth, requireMasterAdmin, SESSION_COOKIE, type AuthenticatedRequest } from "../middlewares/auth.js";
+import { getAuthenticatedAdmin, requireAuth, requireMasterAdmin, SESSION_COOKIE, type AuthenticatedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
 const paymentQrUpload = multer({
@@ -26,7 +26,6 @@ const paymentQrUpload = multer({
 });
 
 const LEGACY_ADMIN_EMAIL = "admin@fishtokri.com";
-const LEGACY_ADMIN_PASSWORD = "FishTokri@Admin2024";
 const JWT_SECRET = process.env.SESSION_SECRET;
 const DEFAULT_INVOICE_HEADER = {
   companyName: "FISHTOKRI (ATHA FOODS Pvt Ltd)",
@@ -70,7 +69,10 @@ async function getMasterAdminSettings() {
   let settings = await MasterAdminSettings.findOne({ key: "primary" });
   if (!settings) {
     const email = (process.env.MASTER_ADMIN_EMAIL || LEGACY_ADMIN_EMAIL).trim().toLowerCase();
-    const password = process.env.MASTER_ADMIN_PASSWORD || LEGACY_ADMIN_PASSWORD;
+    const password = process.env.MASTER_ADMIN_PASSWORD;
+    if (!password) {
+      throw new Error("Set MASTER_ADMIN_PASSWORD before initializing the first master admin.");
+    }
     settings = await MasterAdminSettings.create({
       key: "primary",
       name: "Master Admin",
@@ -214,7 +216,11 @@ router.post("/login", async (req, res) => {
         return;
       }
       const admin = { id: "master-admin-1", email: settings.email, name: settings.name, role: "master_admin" };
-      const token = jwt.sign({ adminId: admin.id, email: admin.email, name: admin.name, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+      const token = jwt.sign(
+        { adminId: admin.id, email: admin.email, name: admin.name, role: admin.role, rememberMe: parsed.data.rememberMe },
+        JWT_SECRET,
+        { expiresIn: "7d" },
+      );
       setSessionCookie(res, token, parsed.data.rememberMe);
       res.json({ admin });
     } catch {
@@ -226,14 +232,15 @@ router.post("/login", async (req, res) => {
   res.status(403).json({ error: "Forbidden", message: "Only Master Admin login is available." });
 });
 
-router.get("/session", requireAuth as any, (req: AuthenticatedRequest, res) => {
+router.get("/session", (req, res) => {
+  const admin = getAuthenticatedAdmin(req);
   res.json({
-    admin: req.admin
+    admin
       ? {
-          id: req.admin.adminId,
-          email: req.admin.email,
-          name: req.admin.name || req.admin.email,
-          role: req.admin.role || "",
+          id: admin.adminId,
+          email: admin.email,
+          name: admin.name || admin.email,
+          role: admin.role || "",
         }
       : null,
   });
@@ -332,8 +339,13 @@ router.put("/master-admin/settings", requireAuth as any, requireMasterAdmin as a
       }
     }
     const admin = { id: "master-admin-1", email: settings.email, name: settings.name, role: "master_admin" };
-    const token = jwt.sign({ adminId: admin.id, email: admin.email, name: admin.name, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
-    setSessionCookie(res, token, true);
+    const rememberMe = req.admin?.rememberMe === true;
+    const token = jwt.sign(
+      { adminId: admin.id, email: admin.email, name: admin.name, role: admin.role, rememberMe },
+      JWT_SECRET,
+      { expiresIn: "7d" },
+    );
+    setSessionCookie(res, token, rememberMe);
     res.json({
       settings: {
         ...publicSettings(settings),

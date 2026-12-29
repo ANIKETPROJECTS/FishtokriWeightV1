@@ -30,7 +30,7 @@ type InventoryAnalytics = {
 };
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") ?? "";
+  return "";
 }
 
 async function apiFetch(path: string) {

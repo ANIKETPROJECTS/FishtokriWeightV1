@@ -77,11 +77,10 @@ export function OrderQrScanner({ open, onOpenChange, onSuccess }: {
       if (scannerRef.current === scanner) scannerRef.current = null;
       try { if (document.getElementById(SCANNER_ID)) scanner.clear(); } catch { /* dialog may be closing */ }
       try {
-        const token = localStorage.getItem("fishtokri_token") || "";
         const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
         const res = await fetch(`${base}/api/orders/dispatch-by-qr`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: extractOrderQrToken(decodedText) }),
         });
         const data = await res.json().catch(() => ({}));

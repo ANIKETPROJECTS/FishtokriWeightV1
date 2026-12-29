@@ -7,7 +7,7 @@ import {
   Activity, ShoppingCart, RotateCcw, Wrench,
 } from "lucide-react";
 
-function getToken() { return localStorage.getItem("fishtokri_token") ?? ""; }
+function getToken() { return ""; }
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

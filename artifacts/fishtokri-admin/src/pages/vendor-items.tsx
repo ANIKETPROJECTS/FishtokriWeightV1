@@ -37,7 +37,7 @@ const units = ["kg", "g", "pcs", "box", "tray", "crate", "litre", "pack", "bag",
 const itemTypes = ["Raw Material", "Fish", "Mutton", "Packaging", "Equipment", "Cleaning", "Consumable", "Other"];
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") ?? "";
+  return "";
 }
 
 async function apiFetch(path: string, options: RequestInit = {}) {

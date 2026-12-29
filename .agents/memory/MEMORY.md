@@ -21,5 +21,6 @@
 - [FishKaata brand name](fishkaata-brand.md) — client wants FishKaata as the software name; “kaata” refers to weighing.
 - [Client-specific page visibility](client-page-visibility.md) — admin pages may be intentionally hidden per client; do not expose them during checks.
 - [Batch cleaning yields](batch-cleaning-yields.md) — record actual cleaned weights for Tiger Prawns and Surmai; do not assume zero cleaning loss.
-- [Mongoose upgrade compatibility](mongoose-upgrade-compat.md) — newer Mongoose 9 releases break current API model typings; pair upgrades with a planned type migration.
+- [Mongoose upgrade compatibility](mongoose-upgrade-compat.md) — Mongoose 9.12.2 is compatible when runtime-selected model factories isolate the changed types.
+- [Spreadsheet parser security](xlsx-parser-fork.md) — use the maintained SheetJS fork through the `xlsx` alias and smoke-test imports and exports.
 - [Generic UPI payment policy](generic-upi-payment-policy.md) — keep payment handling provider-neutral; use generic UPI mode without provider-specific markers or credential integrations.

@@ -9,9 +9,8 @@ from typing import Any, Dict, Optional
 
 # import jwt
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -39,7 +38,7 @@ CONFIG_PATH = BACKEND_DIR / "config.json"
 
 # Simple authentication credentials
 ADMIN_USERNAME = "fishtokri_admin"
-ADMIN_PASSWORD = "XxVFAA_mQCQ@Nz3"
+ADMIN_PASSWORD = os.getenv("FISH_PURCHASE_ADMIN_PASSWORD", "")
 
 # In-memory token storage (simple approach)
 # In production, use a proper session store or database
@@ -158,20 +157,17 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Fish Pricing System", version="1.0.0")
 
-security = HTTPBearer()
-
-
-# def _allowed_origins() -> list[str]:
-#     raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-#     origins = [o.strip() for o in raw.split(",") if o.strip()]
-#     return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+def _allowed_origins() -> list[str]:
+    raw = os.getenv("FISH_PURCHASE_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 # CORS for local/frontend (configure with ALLOWED_ORIGINS in deployment)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=False,
+    allow_origins=_allowed_origins(),
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -202,10 +198,9 @@ app.add_middleware(
 #     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, Any]:
-    token = credentials.credentials
+def get_current_user(request: Request) -> Dict[str, Any]:
+    token = request.cookies.get("fish_purchase_session", "")
     if token not in active_tokens:
-        logger.warning(f"Invalid token attempted: token starts with {token[:10]}... (active tokens: {len(active_tokens)})")
         raise HTTPException(status_code=401, detail="Invalid or expired token. Please log in again.")
     return {"user_id": ADMIN_USERNAME}
 
@@ -311,27 +306,40 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
-@app.post("/auth/login", response_model=LoginResponse)
-def login(req: LoginRequest) -> LoginResponse:
+@app.post("/auth/login")
+def login(req: LoginRequest, response: Response, request: Request) -> Dict[str, str]:
     # Keep error response generic to reduce user enumeration
-    if req.user_id != ADMIN_USERNAME or req.password != ADMIN_PASSWORD:
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="Admin login is not configured.")
+    if req.user_id != ADMIN_USERNAME or not secrets.compare_digest(req.password, ADMIN_PASSWORD):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
     # Generate a simple token
     token = secrets.token_urlsafe(32)
     active_tokens.add(token)
-    return LoginResponse(access_token=token, token_type="bearer")
+    response.set_cookie(
+        key="fish_purchase_session",
+        value=token,
+        httponly=True,
+        secure=request.url.scheme == "https" or os.getenv("COOKIE_SECURE", "").lower() in {"1", "true", "yes"},
+        samesite="strict",
+        max_age=8 * 60 * 60,
+        path="/",
+    )
+    return {"status": "logged in"}
 
 
 @app.post("/auth/logout")
-def logout(credentials: HTTPAuthorizationCredentials = Depends(security)) -> Dict[str, str]:
-    token = credentials.credentials
+def logout(request: Request, response: Response) -> Dict[str, str]:
+    token = request.cookies.get("fish_purchase_session", "")
     active_tokens.discard(token)
+    response.delete_cookie(
+        key="fish_purchase_session",
+        httponly=True,
+        secure=request.url.scheme == "https" or os.getenv("COOKIE_SECURE", "").lower() in {"1", "true", "yes"},
+        samesite="strict",
+        path="/",
+    )
     return {"status": "logged out"}
 
 

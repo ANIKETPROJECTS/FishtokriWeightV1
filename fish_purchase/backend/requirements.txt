@@ -2,7 +2,6 @@ fastapi==0.115.5
 uvicorn[standard]==0.32.1
 pydantic==2.10.2
 passlib[bcrypt]==1.7.4
-PyJWT==2.10.1
 supabase>=2.27.0
-python-dotenv==1.0.0
+python-dotenv==1.2.2
 

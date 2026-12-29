@@ -18,7 +18,7 @@ type DailySales = { date: string; sales: number; orders: number };
 type ProductSales = { name: string; unit: string; sales: number; quantity: number; orders: number };
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 
 function getBase() {

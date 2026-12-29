@@ -31,7 +31,7 @@ const masterAdminNavItems = [
 
 function getAdminData() {
   try {
-    const raw = localStorage.getItem("fishtokri_admin");
+    const raw = sessionStorage.getItem("fishtokri_admin");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -180,9 +180,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [mobileOpen]);
 
   const handleLogout = () => {
-    localStorage.removeItem("fishtokri_token");
-    localStorage.removeItem("fishtokri_admin");
-    sessionStorage.removeItem("fishtokri_token");
+    void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     sessionStorage.removeItem("fishtokri_admin");
     setLocation("/");
   };
@@ -195,9 +193,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     const fetchPending = async () => {
       try {
         const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
-        const token = localStorage.getItem("fishtokri_token") || "";
         const res = await fetch(`${base}/api/auth/password-reset-requests`, {
-          headers: { Authorization: `Bearer ${token}` },
+          credentials: "same-origin",
         });
         if (!res.ok) return;
         const data = await res.json();

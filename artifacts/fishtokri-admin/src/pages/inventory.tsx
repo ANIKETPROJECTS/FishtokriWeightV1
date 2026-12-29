@@ -11,7 +11,7 @@ import { getCurrentAdminScope } from "@/lib/api";
 import { useLocation } from "wouter";
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") ?? "";
+  return "";
 }
 
 async function apiFetch(path: string, options: RequestInit = {}) {

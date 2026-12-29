@@ -3,8 +3,8 @@ name: Mongoose upgrade compatibility
 description: Compatibility constraint observed when upgrading the API's Mongoose 9 dependency.
 ---
 
-Do not upgrade Mongoose to a newer 9.x release as a routine package-only change. Mongoose 9.9.2 and 9.13.7 caused widespread TypeScript errors across existing API model/query usage; keep the current compatible release until a coordinated model-typing migration is ready.
+The API uses Mongoose 9.12.2 to resolve upstream security advisories. Runtime-selected model factories need an explicit loose return boundary because cached and newly-created models have incompatible inferred overloads in this Mongoose line.
 
-**Why:** Type-checking passed on the prior version but failed with more than a hundred route-level type errors after newer releases changed model and query type signatures.
+**Why:** Mongoose 9.3.3 had multiple serious advisories. Newer 9.x signatures initially broke route type-checking; isolating the model-factory boundary restored clean API checks without broad route-level casts.
 
-**How to apply:** Before raising the pinned Mongoose version, run the API type-check and plan model typing changes as part of the same work. Do not ship a dependency bump with those checks failing.
+**How to apply:** Keep the loose type boundary limited to dynamic model factories, use concrete model types where one schema is fixed, and run API type-check plus build after Mongoose changes.

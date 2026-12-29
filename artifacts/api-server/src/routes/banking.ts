@@ -47,17 +47,17 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-function getAccountModel() {
+function getAccountModel(): any {
   if (mongoose.models["BankAccount"]) return mongoose.models["BankAccount"];
   return mongoose.model("BankAccount", accountSchema, "bank_accounts");
 }
 
-function getReceiptModel() {
+function getReceiptModel(): any {
   if (mongoose.models["BankReceipt"]) return mongoose.models["BankReceipt"];
   return mongoose.model("BankReceipt", receiptSchema, "bank_receipts");
 }
 
-function getPaymentModel() {
+function getPaymentModel(): any {
   if (mongoose.models["BankPayment"]) return mongoose.models["BankPayment"];
   return mongoose.model("BankPayment", paymentSchema, "bank_payments");
 }

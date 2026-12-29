@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Landmark, Building2, ArrowDownCircle, ArrowUpCircle, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-function getToken() { return localStorage.getItem("fishtokri_token") ?? ""; }
+function getToken() { return ""; }
 
 async function apiFetch(path: string) {
   const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

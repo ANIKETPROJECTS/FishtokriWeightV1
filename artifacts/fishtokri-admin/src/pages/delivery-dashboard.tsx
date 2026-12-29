@@ -13,9 +13,9 @@ import { Button } from "@/components/ui/button";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 function getAdminData() {
-  try { return JSON.parse(localStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
+  try { return JSON.parse(sessionStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
 }
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 function getBase() { return import.meta.env.BASE_URL?.replace(/\/$/, "") || ""; }
 
 async function apiFetch(path: string) {

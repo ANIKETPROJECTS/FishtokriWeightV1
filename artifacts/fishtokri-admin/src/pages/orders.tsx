@@ -77,7 +77,7 @@ function MaskIcon({ src, color = BRAND_COLORS.primary, className = "w-4 h-4" }: 
 }
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 function getBase() {
   return import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

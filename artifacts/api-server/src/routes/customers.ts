@@ -95,7 +95,7 @@ const customerSchema = new mongoose.Schema(
   { timestamps: true, strict: false }
 );
 
-async function getCustomerModel() {
+async function getCustomerModel(): Promise<any> {
   const conn = await getCustomersConnection();
   if (conn.models["Customer"]) return conn.models["Customer"];
   return conn.model("Customer", customerSchema, "customers");

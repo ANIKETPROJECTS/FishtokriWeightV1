@@ -20,6 +20,7 @@ import "./index.css";
   try {
     localStorage.removeItem("fishtokri_token");
     sessionStorage.removeItem("fishtokri_token");
+    localStorage.removeItem("fishtokri_admin");
   } catch {}
 })();
 

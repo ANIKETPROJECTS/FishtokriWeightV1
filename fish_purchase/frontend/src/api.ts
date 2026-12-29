@@ -2,39 +2,10 @@ import axios from "axios";
 
 export const API_BASE_URL = "http://127.0.0.1:8010";
 
-const TOKEN_KEY = "auth_token";
-
-export function getAuthToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setAuthToken(token: string | null) {
-  if (!token) localStorage.removeItem(TOKEN_KEY);
-  else localStorage.setItem(TOKEN_KEY, token);
-}
-
-axios.interceptors.request.use((config) => {
-  const token = getAuthToken();
-  if (token) {
-    config.headers = config.headers ?? {};
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-axios.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    // Clear token on 401 errors (except for login endpoint)
-    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
-      setAuthToken(null);
-    }
-    return Promise.reject(error);
-  }
-);
+axios.defaults.withCredentials = true;
 
 export type LoginRequest = { user_id: string; password: string };
-export type LoginResponse = { access_token: string; token_type: "bearer" };
+export type LoginResponse = { status: "logged in" };
 
 export type Config = {
   market_handling_cost: number;

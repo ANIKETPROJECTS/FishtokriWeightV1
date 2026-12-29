@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { getAuthToken, me, logout as apiLogout, setAuthToken } from "./api";
+import { me, logout as apiLogout } from "./api";
 import { ConfigPage } from "./pages/ConfigPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -19,10 +19,11 @@ export function App() {
   const [tab, setTab] = useState<Tab>("reverse");
   const [theme, setTheme] = useState<Theme>(() => getInitialTheme());
   const [authChecked, setAuthChecked] = useState(false);
-  const [isAuthed, setIsAuthed] = useState<boolean>(!!getAuthToken());
+  const [isAuthed, setIsAuthed] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
+    localStorage.removeItem("auth_token");
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
   }, [theme]);
@@ -30,15 +31,6 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     async function boot() {
-      const token = getAuthToken();
-      if (!token) {
-        if (!cancelled) {
-          setIsAuthed(false);
-          setUserId(null);
-          setAuthChecked(true);
-        }
-        return;
-      }
       try {
         const res = await me();
         if (!cancelled) {
@@ -47,7 +39,6 @@ export function App() {
           setAuthChecked(true);
         }
       } catch {
-        setAuthToken(null);
         if (!cancelled) {
           setIsAuthed(false);
           setUserId(null);
@@ -72,7 +63,6 @@ export function App() {
               setIsAuthed(true);
               setUserId(res.user_id);
             } catch {
-              setAuthToken(null);
               setIsAuthed(false);
               setUserId(null);
             }
@@ -104,7 +94,6 @@ export function App() {
                   } catch {
                     // Ignore logout errors
                   }
-                  setAuthToken(null);
                   setIsAuthed(false);
                   setUserId(null);
                 }}

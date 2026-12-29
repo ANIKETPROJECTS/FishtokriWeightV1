@@ -27,10 +27,10 @@ import { ImageUpload } from "@/components/image-upload";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 function getBase() { return import.meta.env.BASE_URL?.replace(/\/$/, "") || ""; }
 function getCurrentAdmin(): { name: string; email: string } {
-  try { const a = JSON.parse(localStorage.getItem("fishtokri_admin") || "{}"); return { name: a.name || a.email || "", email: a.email || "" }; } catch { return { name: "", email: "" }; }
+  try { const a = JSON.parse(sessionStorage.getItem("fishtokri_admin") || "{}"); return { name: a.name || a.email || "", email: a.email || "" }; } catch { return { name: "", email: "" }; }
 }
 
 async function apiFetch(path: string, opts: RequestInit = {}) {

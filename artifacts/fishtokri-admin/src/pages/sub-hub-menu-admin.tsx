@@ -142,7 +142,7 @@ function SortableRow({ id, children }: { id: string; children: (handle: React.Re
 }
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") ?? "";
+  return "";
 }
 
 async function apiFetch(path: string, options?: RequestInit) {

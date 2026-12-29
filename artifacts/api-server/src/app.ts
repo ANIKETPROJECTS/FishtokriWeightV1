@@ -7,6 +7,21 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
+const MAX_JSON_ARRAY_ITEMS = 1_000;
+const MAX_JSON_DEPTH = 32;
+
+function containsOversizedStructure(value: unknown, depth = 0): boolean {
+  if (depth > MAX_JSON_DEPTH) return true;
+  if (Array.isArray(value)) {
+    return value.length > MAX_JSON_ARRAY_ITEMS ||
+      value.some((item) => containsOversizedStructure(item, depth + 1));
+  }
+  if (value && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>)
+      .some((item) => containsOversizedStructure(item, depth + 1));
+  }
+  return false;
+}
 
 app.use(
   pinoHttp({
@@ -31,9 +46,16 @@ app.use(
   }),
 );
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: true, limit: "100kb", parameterLimit: 1_000 }));
 app.use(express.text());
+app.use((req, res, next) => {
+  if (containsOversizedStructure(req.body)) {
+    res.status(413).json({ error: "PayloadTooLarge", message: "Request arrays or nesting exceed the supported limits." });
+    return;
+  }
+  next();
+});
 
 app.use("/api", router);
 

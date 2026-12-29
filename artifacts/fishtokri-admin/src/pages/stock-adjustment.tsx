@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useToast } from "@/hooks/use-toast";
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") ?? "";
+  return "";
 }
 
 async function apiFetch(path: string, options: RequestInit = {}) {

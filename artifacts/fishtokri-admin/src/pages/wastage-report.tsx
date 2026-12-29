@@ -13,9 +13,9 @@ const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 const POPPINS = { fontFamily: "Poppins, sans-serif" };
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 function getAdmin() {
-  try { return JSON.parse(localStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
+  try { return JSON.parse(sessionStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
 }
 async function apiFetch(path: string) {
   const res = await fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${getToken()}` } });

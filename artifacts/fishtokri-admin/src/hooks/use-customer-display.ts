@@ -25,7 +25,7 @@ export type CdCheckoutPayment = { amount: number };
 
 const KEY = "fishkaata_counter_token";
 const base = () => (import.meta.env.BASE_URL?.replace(/\/$/, "") || "") + "/api/customer-display";
-const auth = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("fishtokri_token") || ""}` });
+const auth = () => ({ "Content-Type": "application/json" });
 const resolveImageUrl = (url?: string) => {
   if (!url || /^https?:\/\//.test(url)) return url;
   const basePath = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

@@ -41,12 +41,12 @@ const itemSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-function getCategoryModel() {
+function getCategoryModel(): any {
   if (mongoose.models["VendorItemCategory"]) return mongoose.models["VendorItemCategory"];
   return mongoose.model("VendorItemCategory", categorySchema, "vendor_item_categories");
 }
 
-function getItemModel() {
+function getItemModel(): any {
   if (mongoose.models["VendorItem"]) return mongoose.models["VendorItem"];
   return mongoose.model("VendorItem", itemSchema, "vendor_items");
 }
@@ -533,7 +533,7 @@ const stockAdjustmentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-function getStockAdjustmentModel() {
+function getStockAdjustmentModel(): any {
   if (mongoose.models["StockAdjustment"]) return mongoose.models["StockAdjustment"];
   return mongoose.model("StockAdjustment", stockAdjustmentSchema, "stock_adjustments");
 }

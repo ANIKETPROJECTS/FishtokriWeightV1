@@ -19,9 +19,9 @@ import { DateFilterBar, ModeTag, modeMeta, avatarColor, initials, today, daysAgo
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 const FONT = "Poppins, sans-serif";
 
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 function getAdmin() {
-  try { return JSON.parse(localStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
+  try { return JSON.parse(sessionStorage.getItem("fishtokri_admin") || "null"); } catch { return null; }
 }
 
 async function apiFetch(path: string, opts?: RequestInit) {

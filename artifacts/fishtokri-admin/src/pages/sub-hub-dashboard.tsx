@@ -27,7 +27,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 
 function getAdminData() {
   try {
-    const raw = localStorage.getItem("fishtokri_admin");
+    const raw = sessionStorage.getItem("fishtokri_admin");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -35,7 +35,7 @@ function getAdminData() {
 }
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 
 function useAllSubHubs() {

@@ -24,7 +24,7 @@ type BankAccount = { id: string; accountName: string };
 
 const PAYMENT_MODES = ["CASH", "CHEQUE", "NEFT", "RTGS", "IMPS", "GPAY", "GPAY B", "PAYTM", "PHONEPE", "CREDIT CARD", "DEBIT CARD", "UPI", "OTHER"];
 
-function getToken() { return localStorage.getItem("fishtokri_token") ?? ""; }
+function getToken() { return ""; }
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
 
-function getToken() { return localStorage.getItem("fishtokri_token") || ""; }
+function getToken() { return ""; }
 
 async function apiFetch(path: string, opts?: RequestInit) {
   const res = await fetch(`${BASE}${path}`, {

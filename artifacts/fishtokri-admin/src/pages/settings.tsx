@@ -200,7 +200,7 @@ export default function SettingsPage() {
       });
       setSettings(data.settings);
       setForm((current) => ({ ...current, currentPassword: "", newPassword: "" }));
-      if (data.admin) localStorage.setItem("fishtokri_admin", JSON.stringify(data.admin));
+      if (data.admin) sessionStorage.setItem("fishtokri_admin", JSON.stringify(data.admin));
       toast({ title: "Hub Settings saved", description: "Your hub and login details were updated." });
     } catch (error: any) {
       toast({ title: "Could not save Hub Settings", description: error.message, variant: "destructive" });

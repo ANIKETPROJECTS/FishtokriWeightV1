@@ -9,7 +9,7 @@ import { usePaginated } from "@/hooks/use-paginated";
 import { getCurrentAdminScope } from "@/lib/api";
 import { normalizeOrderReference } from "@/lib/order-reference";
 
-function getToken() { return localStorage.getItem("fishtokri_token") ?? ""; }
+function getToken() { return ""; }
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const base = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

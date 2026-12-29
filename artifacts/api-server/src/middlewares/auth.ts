@@ -13,6 +13,7 @@ export interface AuthenticatedRequest extends Request<Record<string, string>> {
     email: string;
     name?: string;
     role?: string;
+    rememberMe?: boolean;
   };
 }
 
@@ -32,31 +33,40 @@ function cookieValue(cookieHeader: string | undefined, name: string): string | n
   return null;
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+export function getAuthenticatedAdmin(req: Request): AuthenticatedRequest["admin"] | null {
   const authHeader = req.headers.authorization;
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const token = bearerToken || cookieValue(req.headers.cookie, SESSION_COOKIE);
-  if (!token) {
-    res.status(401).json({ error: "Unauthorized", message: "Authentication token required" });
-    return;
-  }
+  if (!token) return null;
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    if (typeof decoded === "string" || typeof decoded.adminId !== "string" || typeof decoded.email !== "string") {
-      res.status(401).json({ error: "Unauthorized", message: "Invalid or expired token" });
-      return;
-    }
-    req.admin = {
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.adminId !== "string" ||
+      typeof decoded.email !== "string" ||
+      typeof decoded.rememberMe !== "boolean"
+    ) return null;
+    return {
       adminId: decoded.adminId,
       email: decoded.email,
       name: typeof decoded.name === "string" ? decoded.name : undefined,
       role: typeof decoded.role === "string" ? decoded.role : undefined,
+      rememberMe: decoded.rememberMe === true,
     };
-    next();
   } catch {
-    res.status(401).json({ error: "Unauthorized", message: "Invalid or expired token" });
+    return null;
   }
+}
+
+export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const admin = getAuthenticatedAdmin(req);
+  if (!admin) {
+    res.status(401).json({ error: "Unauthorized", message: "Authentication required" });
+    return;
+  }
+  req.admin = admin;
+  next();
 }
 
 export { SESSION_COOKIE };

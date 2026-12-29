@@ -61,7 +61,7 @@ const queryClient = new QueryClient({
 
 function getStoredAdmin() {
   try {
-    const raw = localStorage.getItem("fishtokri_admin");
+    const raw = sessionStorage.getItem("fishtokri_admin");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -96,8 +96,8 @@ function ProtectedRoute({
         if (!active) return;
         const admin = session?.admin ?? null;
         setSessionAdmin(admin);
-        if (admin) localStorage.setItem("fishtokri_admin", JSON.stringify(admin));
-        else localStorage.removeItem("fishtokri_admin");
+        if (admin) sessionStorage.setItem("fishtokri_admin", JSON.stringify(admin));
+        else sessionStorage.removeItem("fishtokri_admin");
         setCheckingSession(false);
       })
       .catch(() => {
@@ -119,7 +119,14 @@ function ProtectedRoute({
     }
   }, [checkingSession, sessionAdmin, role, allowedRoles, setLocation]);
 
-  if (checkingSession || !sessionAdmin) return null;
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F6FA] text-sm text-gray-500" role="status">
+        Checking your session…
+      </div>
+    );
+  }
+  if (!sessionAdmin) return null;
   if (allowedRoles && (!role || !allowedRoles.includes(role))) return null;
 
   return (

@@ -4,7 +4,7 @@ import { ArrowLeft, MapPin, Store, Tag, CheckCircle2, XCircle } from "lucide-rea
 import { Skeleton } from "@/components/ui/skeleton";
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 
 function useAllSubHubs() {

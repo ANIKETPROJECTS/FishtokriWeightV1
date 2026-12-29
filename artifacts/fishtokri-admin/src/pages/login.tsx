@@ -8,8 +8,6 @@ import { ArrowLeft, ShieldCheck, Warehouse, Store, Truck, Eye, EyeOff } from "lu
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
-const REMEMBER_EMAIL_KEY = "fishtokri_remembered_email";
-
 export default function Login() {
   const [, setLocation] = useLocation();
   const search = useSearch();
@@ -33,20 +31,12 @@ export default function Login() {
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
 
   useEffect(() => {
-    const remembered = localStorage.getItem(REMEMBER_EMAIL_KEY);
-    if (remembered) {
-      setEmail(remembered);
-      setRememberMe(true);
-    }
-  }, []);
-
-  useEffect(() => {
     let cancelled = false;
     fetch("/api/auth/session", { credentials: "same-origin" })
       .then(async (response) => response.ok ? response.json() : null)
       .then((session) => {
         if (cancelled || !session?.admin) return;
-        localStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
+        sessionStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
         setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
       })
       .catch(() => {});
@@ -62,13 +52,7 @@ export default function Login() {
 
   const persistAuth = (admin: any) => {
     const adminJson = JSON.stringify(admin);
-    localStorage.setItem("fishtokri_admin", adminJson);
-    if (rememberMe) {
-      localStorage.setItem(REMEMBER_EMAIL_KEY, email);
-    } else {
-      sessionStorage.setItem("fishtokri_admin", adminJson);
-      localStorage.removeItem(REMEMBER_EMAIL_KEY);
-    }
+    sessionStorage.setItem("fishtokri_admin", adminJson);
   };
 
   const handleSubmit = (e: React.FormEvent) => {

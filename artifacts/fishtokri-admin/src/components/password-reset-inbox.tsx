@@ -26,7 +26,7 @@ type ResetRequest = {
 };
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 function getBase() {
   return import.meta.env.BASE_URL?.replace(/\/$/, "") || "";

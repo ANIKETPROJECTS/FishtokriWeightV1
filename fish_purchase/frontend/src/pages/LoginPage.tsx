@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { login, setAuthToken } from "../api";
+import { login } from "../api";
 
 export function LoginPage(props: { onLoggedIn: () => void }) {
   const [userId, setUserId] = useState("");
@@ -14,8 +14,7 @@ export function LoginPage(props: { onLoggedIn: () => void }) {
     setError(null);
     setLoading(true);
     try {
-      const res = await login({ user_id: userId.trim(), password });
-      setAuthToken(res.access_token);
+      await login({ user_id: userId.trim(), password });
       props.onLoggedIn();
     } catch (err: any) {
       const msg =
@@ -23,7 +22,6 @@ export function LoginPage(props: { onLoggedIn: () => void }) {
         err?.message ||
         "Login failed. Please check your ID and password.";
       setError(String(msg));
-      setAuthToken(null);
     } finally {
       setLoading(false);
     }

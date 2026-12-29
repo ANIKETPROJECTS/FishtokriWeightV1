@@ -1,4 +1,3 @@
-function getToken() { return ""; }
 function getBase() { return import.meta.env.BASE_URL?.replace(/\/$/, "") || ""; }
 
 let analyticsAccess = "";
@@ -6,7 +5,7 @@ export function setAnalyticsAccess(token: string) { analyticsAccess = token; }
 
 export function getCurrentAdmin(): { name: string; email: string } {
   try {
-    const a = JSON.parse(localStorage.getItem("fishtokri_admin") || "{}");
+    const a = JSON.parse(sessionStorage.getItem("fishtokri_admin") || "{}");
     return { name: a.name || a.email || "", email: a.email || "" };
   } catch {
     return { name: "", email: "" };
@@ -19,7 +18,7 @@ export function getCurrentAdminScope(): {
   subHubIds: string[];
 } {
   try {
-    const a = JSON.parse(localStorage.getItem("fishtokri_admin") || "{}");
+    const a = JSON.parse(sessionStorage.getItem("fishtokri_admin") || "{}");
     return {
       role: typeof a.role === "string" ? a.role : "",
       superHubIds: Array.isArray(a.superHubIds)

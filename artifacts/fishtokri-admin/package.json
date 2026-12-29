@@ -83,6 +83,6 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.7",
     "qrcode": "^1.5.4",
-    "xlsx": "^0.18.5"
+    "xlsx": "npm:@e965/xlsx@^0.20.3"
   }
 }

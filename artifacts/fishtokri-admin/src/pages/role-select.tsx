@@ -21,7 +21,7 @@ export default function RoleSelect() {
       .then(async (response) => response.ok ? response.json() : null)
       .then((session) => {
         if (cancelled || !session?.admin) return;
-        localStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
+        sessionStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
         setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
       })
       .catch(() => {});

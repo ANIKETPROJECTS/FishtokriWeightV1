@@ -143,7 +143,6 @@ export function InvoiceModal({ order, onClose }: { order: any; onClose: () => vo
     fetch(`${base}/api/auth/invoice-header`, {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("fishtokri_token") ?? ""}`,
       },
     })
       .then(async (response) => {

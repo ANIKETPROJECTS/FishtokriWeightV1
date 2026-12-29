@@ -59,7 +59,7 @@ type SortOption = "name_asc" | "name_desc" | "pincodes_asc" | "pincodes_desc" | 
 
 function getAdminRole() {
   try {
-    const raw = localStorage.getItem("fishtokri_admin");
+    const raw = sessionStorage.getItem("fishtokri_admin");
     return raw ? JSON.parse(raw)?.role : null;
   } catch {
     return null;

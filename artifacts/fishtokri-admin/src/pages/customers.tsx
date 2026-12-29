@@ -46,7 +46,7 @@ function MaskIcon({ src, color = "#1A56DB", className = "w-4 h-4" }: { src: stri
 }
 
 function getToken() {
-  return localStorage.getItem("fishtokri_token") || "";
+  return "";
 }
 
 function getBase() {

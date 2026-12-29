@@ -41,7 +41,7 @@ const retailInvoiceSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-function getModel() {
+function getModel(): any {
   if (mongoose.models["RetailInvoice"]) return mongoose.models["RetailInvoice"];
   return mongoose.model("RetailInvoice", retailInvoiceSchema, "retail_invoices");
 }

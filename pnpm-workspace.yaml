@@ -42,7 +42,9 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  '@babel/core': ^7.29.6
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
+  fast-copy: ^4.1.0
   browserslist: ^4.28.7
   body-parser: ^2.4.0
   brace-expansion@1: ^1.1.21
@@ -58,9 +60,15 @@ overrides:
   picomatch@2: ^2.3.2
   picomatch@4: ^4.0.4
   postcss: ^8.5.23
+  postcss-selector-parser: ^6.1.6
   proxy-addr: ^2.0.8
+  qs: ^6.16.1
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
   source-map-js: ^1.2.2
   tmp: ^0.2.6
+  unzipper: ^0.12.5
+  uuid: ^11.1.1
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-freebsd-ia32': '-'
@@ -81,7 +89,7 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-linux-x64-musl': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-arm64-msvc': '-'
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
-  esbuild: 0.27.3
+  esbuild: 0.28.1
   esbuild>@esbuild/aix-ppc64: '-'
   esbuild>@esbuild/android-arm: '-'
   esbuild>@esbuild/android-arm64: '-'
