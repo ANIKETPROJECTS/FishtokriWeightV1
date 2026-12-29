@@ -231,7 +231,7 @@ test("small helpers", () => {
   assert.equal(cancelReasonBucket("test order"), "Test order");
   assert.equal(cancelReasonBucket("out of stock"), "Out of stock");
   assert.equal(normalizePayMode({ paymentMode: "COD" }), "Cash / COD");
-  assert.equal(normalizePayMode({ payments: [{ mode: "razorpay" }] }), "UPI / Online");
+  assert.equal(normalizePayMode({ payments: [{ mode: "upi" }] }), "UPI / Online");
   assert.equal(normalizePayMode({ paymentMode: "wallet" }), "Wallet");
   assert.equal(normalizePayMode({}), "Not recorded");
 });

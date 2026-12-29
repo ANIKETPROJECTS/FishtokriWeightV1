@@ -919,7 +919,7 @@ export default function Orders() {
   const [dateTo, setDateTo] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  // Tracks FTW order IDs that currently have an in-flight UPI+RZPAY fix request.
+  // Tracks storefront order IDs with an in-flight UPI mode fix request.
   // Removed on completion (success or failure) so polls re-check until the DB confirms.
   const ftwInFlightRef = useRef<Set<string>>(new Set());
   const orderLoadErrorShownRef = useRef(false);
@@ -2875,7 +2875,7 @@ export default function Orders() {
       setTotal(data.total ?? 0);
       setPages(data.pages ?? 1);
 
-      // Auto-apply UPI + RZPAY for ALL storefront orders (orderId starts with "FT" but
+      // Auto-apply UPI mode for storefront orders (orderId starts with "FT" but
       // not "FTS" which is admin-generated). Covers FTW, FTN, and any future FT* prefixes.
       // Skip cancelled/paid orders. ftwInFlightRef guards against concurrent duplicate calls
       // for the same order; it is cleared on completion so every poll re-verifies the DB value.
@@ -2890,10 +2890,7 @@ export default function Orders() {
         if (String(o.paymentStatus ?? "").toLowerCase() === "paid") return false;
         const effectiveMode = orderPaymentModeKey(o);
         const alreadyUpi = effectiveMode === "upi";
-        const needsVariant = alreadyUpi && String(o.upiVariant ?? "") !== "RZPAY";
-        // Any non-UPI storefront order needs to be switched to UPI + RZPAY
-        const needsUpiAndVariant = !alreadyUpi;
-        return needsVariant || needsUpiAndVariant;
+        return !alreadyUpi;
       });
       for (const o of ftwToFix) {
         ftwInFlightRef.current.add(String(o._id));
@@ -2903,7 +2900,6 @@ export default function Orders() {
             const effectiveMode = orderPaymentModeKey(o);
             const alreadyUpi = effectiveMode === "upi";
             if (!alreadyUpi) {
-              // Switch to UPI payment mode first, then set variant below
               await apiFetch(`/api/orders/${String(o._id)}`, {
                 method: "PUT",
                 body: JSON.stringify({
@@ -2916,18 +2912,6 @@ export default function Orders() {
                   String(ord._id) === String(o._id)
                     ? { ...ord, paymentMode: "upi", payments: [{ mode: "upi", amount: total, reference: "" }] }
                     : ord
-                )
-              );
-            }
-            // Set RZPAY variant if not already set
-            if (String(o.upiVariant ?? "") !== "RZPAY") {
-              await apiFetch(`/api/orders/${String(o._id)}`, {
-                method: "PUT",
-                body: JSON.stringify({ upiVariant: "RZPAY" }),
-              });
-              setOrders((prev) =>
-                prev.map((ord) =>
-                  String(ord._id) === String(o._id) ? { ...ord, upiVariant: "RZPAY" } : ord
                 )
               );
             }

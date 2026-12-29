@@ -39,7 +39,7 @@ Use a MongoDB transaction if the deployment supports transactions. Otherwise use
 - FTW detection: use the public order number prefix `FTW` case-insensitively, allowing an optional leading `#`
 - FTW orders commonly have `source: "online"`
 
-Do not identify FTW orders by `paymentStatus` alone. FTW orders can arrive with inconsistent payment fields while a Razorpay payment is being reconciled. Use the order-number prefix, then use the verified UPI initiation event to deduct and the verified payment outcome to decide whether to keep or restore the deduction.
+Do not identify FTW orders by `paymentStatus` alone. FTW orders can arrive with inconsistent payment fields while a payment is being reconciled. Use the order-number prefix, then use the verified UPI initiation event to deduct and the verified payment outcome to decide whether to keep or restore the deduction.
 
 Relevant order fields:
 

@@ -178,7 +178,7 @@ FishTokri – Fresh from the sea to your door
 > **Update:** This single template is now used for every out-for-delivery
 > notification regardless of payment mode. WhatsApp payment links are no
 > longer sent for COD orders — the old "Template 3" (with an embedded
-> Razorpay payment link) has been retired; see the removed section below
+> payment link) has been retired; see the removed section below
 > for history if it's ever needed again.
 
 | Field             | Value                              |
@@ -223,7 +223,7 @@ Thank you for choosing FishTokri! 🐟
 ## (Retired) Template 3 — Out for Delivery with Payment Link (COD orders only)
 
 > **Removed — no longer used.** This variant (`fishtokri_out_for_delivery_cod` /
-> `fishtokri_out_for_delivery_cod_new`) sent a Razorpay payment link so COD
+> `fishtokri_out_for_delivery_cod_new`) sent a payment link so COD
 > customers could pay online before the delivery partner arrived. Per product
 > decision, WhatsApp order notifications no longer include payment links at
 > all — **Template 2** (`fishtokri_out_for_delivery`) is now sent for every

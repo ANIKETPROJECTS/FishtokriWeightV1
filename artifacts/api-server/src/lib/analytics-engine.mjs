@@ -72,7 +72,7 @@ export function normalizePayMode(order) {
   if (m.includes("wallet")) return "Wallet";
   if (m.includes("cod") || m.includes("cash")) return "Cash / COD";
   if (m.includes("card")) return "Card";
-  if (["upi", "gpay", "paytm", "phonepe", "bhim", "rzpay", "razorpay"].some((a) => m.includes(a))) return "UPI / Online";
+  if (["upi", "gpay", "paytm", "phonepe", "bhim"].some((a) => m.includes(a))) return "UPI / Online";
   return "Other";
 }
 

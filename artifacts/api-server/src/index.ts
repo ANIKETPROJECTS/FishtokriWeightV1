@@ -5,26 +5,22 @@ import { runInventoryBackgroundDeduction } from "./routes/inventory.js";
 import { getSubHubDbConnection } from "./db/sub-hub-connections.js";
 
 /**
- * Background job: auto-set paymentMode="upi" and upiVariant="RZPAY" on any
- * pending storefront order (orderId starts with "FT" but NOT "FTS") that
- * doesn't yet have them. Runs at startup and every 30 s thereafter so it
- * doesn't depend on which tab the admin currently has open.
+ * Background job: ensure active storefront orders (orderId starts with "FT"
+ * but NOT "FTS") use the UPI payment mode. Runs at startup and every 30 s.
  */
 async function autoFixStorefrontPaymentMode() {
   try {
     const conn = await getSubHubDbConnection("orders");
     const col = conn.db.collection("orders");
 
-    // Fetch all active (non-terminal) orders and filter in JS to avoid relying
-    // on MongoDB regex lookahead support. Storefront orders (FTN/FTW) are
-    // pre-paid at Razorpay checkout so they arrive with paymentStatus:"paid"
-    // and status:"pending" — we must NOT filter by paymentStatus here.
+    // Do not filter by paymentStatus: storefront records can have inconsistent
+    // payment fields while their payment outcome is being reconciled.
     const candidates: any[] = await col
       .find({
         status: { $nin: ["delivered", "cancelled", "rejected"] },
         isDeleted: { $ne: true },
       })
-      .project({ _id: 1, orderId: 1, paymentMode: 1, upiVariant: 1 })
+      .project({ _id: 1, orderId: 1, paymentMode: 1 })
       .toArray();
 
     // Keep only storefront orders: orderId starts with FT but NOT FTS
@@ -32,16 +28,15 @@ async function autoFixStorefrontPaymentMode() {
       const oid = String(o.orderId ?? "").replace(/^#+/, "");
       if (!oid.startsWith("FT") || oid.startsWith("FTS")) return false;
       const alreadyUpi = String(o.paymentMode ?? "").toLowerCase() === "upi";
-      const alreadyRzpay = String(o.upiVariant ?? "") === "RZPAY";
-      return !alreadyUpi || !alreadyRzpay;
+      return !alreadyUpi;
     });
 
     if (toFix.length === 0) return;
 
     const ids = toFix.map((o: any) => o._id);
-    const result = await col.updateMany(
+    await col.updateMany(
       { _id: { $in: ids } },
-      { $set: { paymentMode: "upi", upiVariant: "RZPAY" } }
+      { $set: { paymentMode: "upi" } }
     );
 
   } catch (err) {
@@ -114,7 +109,7 @@ connectDB()
       // Migration: fix paid orders that still have dueAmount > 0 (old takeaway bug).
       fixPaidOrdersDueAmount().catch(() => {});
 
-      // Auto-fix storefront (FT*) orders: set UPI+RZPAY immediately, then every 30s.
+      // Auto-fix active storefront (FT*) orders to the UPI payment mode.
       autoFixStorefrontPaymentMode().catch(() => {});
       setInterval(() => {
         autoFixStorefrontPaymentMode().catch((e) =>

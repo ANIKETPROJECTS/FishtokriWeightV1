@@ -22,3 +22,4 @@
 - [Client-specific page visibility](client-page-visibility.md) — admin pages may be intentionally hidden per client; do not expose them during checks.
 - [Batch cleaning yields](batch-cleaning-yields.md) — record actual cleaned weights for Tiger Prawns and Surmai; do not assume zero cleaning loss.
 - [Mongoose upgrade compatibility](mongoose-upgrade-compat.md) — newer Mongoose 9 releases break current API model typings; pair upgrades with a planned type migration.
+- [Generic UPI payment policy](generic-upi-payment-policy.md) — keep payment handling provider-neutral; use generic UPI mode without provider-specific markers or credential integrations.

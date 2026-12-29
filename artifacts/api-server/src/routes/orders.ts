@@ -2498,7 +2498,7 @@ router.put("/:id", async (req: ScopedRequest, res) => {
             }
 
             // Note: WhatsApp out-for-delivery notifications no longer include a
-            // Razorpay payment link (removed per product decision — same template
+            // Payment-link flow (removed per product decision — same template
             // is used for both COD and UPI orders now), so the payment link is
             // no longer auto-generated here.
 
