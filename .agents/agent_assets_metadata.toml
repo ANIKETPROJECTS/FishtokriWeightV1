@@ -54,3 +54,17 @@ mtime_ms = 1792655901080
 storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:061ae68c-d8b8-4ebb-96b8-69d7985245e3/4232cf99-e8cb-4226-bb7a-81042cce44ed/e600f4c9-1a2b-46a7-80d0-474773f16a07"
 storage_version_token = "1792655932281947"
 content_type = "image/svg+xml"
+
+[[outputs]]
+id = "Jm7Q-SuDCLb5pWXBi_vx4"
+uri = "file://.local/tasks/task-41-image-candidates.csv"
+type = "table"
+title = "Unused image candidates for review"
+description = "1622 image paths with sizes and checkpoint status. No files have been deleted."
+logical_id = "9abb5aa3-35ae-4e0a-b9cc-626fa8f3abe3"
+content_hash = "sha256:761e81270cfc1229bfce1f977b40de17da12e0b8422278e5278532539e9d6c50"
+size = 99843
+mtime_ms = 1798520428748
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:061ae68c-d8b8-4ebb-96b8-69d7985245e3/9abb5aa3-35ae-4e0a-b9cc-626fa8f3abe3/3c323d5b-dbbd-40ba-a303-6c4d1924084c"
+storage_version_token = "1798520430450231"
+content_type = "text/csv"
