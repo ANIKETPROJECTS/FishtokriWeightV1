@@ -112,6 +112,7 @@ async function getDisplayCatalog(subHubId: string): Promise<DisplayCatalog | nul
     const offers = publicCoupons.slice(0, 5).map(couponOffer);
     const activeProducts = products
       .filter((product: any) =>
+        product.showInFreshPicks === true &&
         product.isActive !== false &&
         product.isArchived !== true &&
         product.status !== "inactive" &&
@@ -132,7 +133,8 @@ async function getDisplayCatalog(subHubId: string): Promise<DisplayCatalog | nul
         };
       })
       .filter((product: any) => product.name && product.price > 0 && product.available > 0)
-      .map(({ available: _available, ...product }: any) => product);
+      .map(({ available: _available, ...product }: any) => product)
+      .slice(0, 4);
     const value = { offers, suggestions: activeProducts };
     displayCatalogCache.set(subHubId, { value, expiresAt: Date.now() + DISPLAY_CATALOG_TTL_MS });
     return value;
@@ -322,18 +324,14 @@ router.get("/:token/state", async (req, res) => {
   const cartNames: string[] = (s.cart.items ?? [])
     .map((item: any) => String(item?.name || "").trim().toLowerCase())
     .filter((name: string) => Boolean(name));
-  const suggestions = catalog
-    ? catalog.suggestions
-        .filter((product) => {
-          const normalizedName = product.name.trim().toLowerCase();
-          return !cartNames.some((cartName: string) =>
-            cartName === normalizedName || cartName.startsWith(`${normalizedName} (`),
-          );
-        })
-        .slice(0, 4)
-    : posFresh
-      ? s.cart.suggestions
-      : [];
+  const suggestions = (catalog?.suggestions ?? [])
+    .filter((product) => {
+      const normalizedName = product.name.trim().toLowerCase();
+      return !cartNames.some((cartName: string) =>
+        cartName === normalizedName || cartName.startsWith(`${normalizedName} (`),
+      );
+    })
+    .slice(0, 4);
   res.json({ ...s.cart, offers, suggestions, payment: publicPay(s.payment), connected });
 });
 

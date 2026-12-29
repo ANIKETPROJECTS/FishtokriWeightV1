@@ -1011,6 +1011,7 @@ async function copyToClipboard(text: string): Promise<void> {
 function ProductsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (cfg: ExcelBarConfig) => void }) {
   const { toast } = useToast();
   const [products, setProducts] = useState<any[]>([]);
+  const freshPickCount = products.filter((product) => product.showInFreshPicks === true).length;
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -1559,7 +1560,7 @@ function ProductsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (
         label="products"
       />
 
-      <ProductModal isOpen={modalOpen} onClose={() => setModalOpen(false)} product={editing} subHubId={subHubId} categories={categories} onSaved={load} />
+      <ProductModal isOpen={modalOpen} onClose={() => setModalOpen(false)} product={editing} subHubId={subHubId} categories={categories} freshPickCount={freshPickCount} onSaved={load} />
       <DeleteDialog open={!!deleteId} onCancel={() => setDeleteId(null)} onConfirm={handleDelete} title="Delete Product" description="This will permanently remove the product from the menu." />
       <Dialog open={activeProductsPreviewOpen} onOpenChange={setActiveProductsPreviewOpen}>
         <DialogContent className="sm:max-w-2xl">
@@ -2853,7 +2854,7 @@ function RecipeEditor({ recipe, onChange, onRemove }: { recipe: any; onChange: (
   );
 }
 
-function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved }: any) {
+function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPickCount = 0, onSaved }: any) {
   const { toast } = useToast();
   const isEditing = !!product;
 
@@ -2870,6 +2871,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
   const [quantity, setQuantity] = useState("0");
   const [status, setStatus] = useState("available");
   const [isArchived, setIsArchived] = useState(false);
+  const [showInFreshPicks, setShowInFreshPicks] = useState(false);
   const [preorderMode, setPreorderMode] = useState<"normal" | "preorder_only">("normal");
   const [preorderAvailability, setPreorderAvailability] = useState<PreorderAvailability>(defaultPreorderAvailability);
   const [preorderTimeslots, setPreorderTimeslots] = useState<any[]>([]);
@@ -2890,6 +2892,12 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
     const p = Number(price), op = Number(originalPrice);
     return op > p && p > 0 ? Math.round(((op - p) / op) * 100) : 0;
   }, [price, originalPrice]);
+  const projectedFreshPickCount = Math.max(
+    0,
+    freshPickCount +
+      (showInFreshPicks && product?.showInFreshPicks !== true ? 1 : 0) -
+      (!showInFreshPicks && product?.showInFreshPicks === true ? 1 : 0),
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2913,6 +2921,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
       setQuantity(String(product.quantity ?? 0));
       setStatus(product.status ?? "available");
       setIsArchived(product.isArchived === true);
+      setShowInFreshPicks(product.showInFreshPicks === true);
       setPreorderMode(product.preorderMode === "preorder_only" ? "preorder_only" : "normal");
       setPreorderAvailability(normalizePreorderAvailability(product.preorderAvailability));
       setProductImageUrl(product.imageUrl ?? "");
@@ -2947,6 +2956,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
       setPrice(""); setOriginalPrice(""); setUnit("pack");
       setGrossWeight(""); setNetWeight(""); setQuantity("0"); setStatus("available");
       setIsArchived(false); setProductImageUrl(""); setProductImageMode("url"); setRecipes([]);
+      setShowInFreshPicks(false);
       setPreorderMode("normal");
       setPreorderAvailability(defaultPreorderAvailability());
       setPreorderTimeslots([]);
@@ -2985,6 +2995,14 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (showInFreshPicks && preorderMode === "preorder_only") {
+      toast({ title: "Preorder-only products cannot be Fresh Picks", description: "Choose a normal product to show on the customer display.", variant: "destructive" });
+      return;
+    }
+    if (showInFreshPicks && product?.showInFreshPicks !== true && freshPickCount >= 4) {
+      toast({ title: "Fresh Picks is full", description: "Remove an existing product before adding another. The customer display supports four.", variant: "destructive" });
+      return;
+    }
     if (preorderMode === "preorder_only") {
       if ((preorderAvailability.type === "weekdays" || preorderAvailability.type === "date_range_and_weekdays") && preorderAvailability.weekdays.length === 0) {
         toast({ title: "Select at least one weekday", description: "Choose the days when this preorder product should be available.", variant: "destructive" });
@@ -3019,6 +3037,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
       unit, grossWeight, netWeight,
       quantity: batchesTotal,
       status, isArchived, imageUrl,
+      showInFreshPicks,
       lowStockThreshold: Number(lowStockThreshold) || 0,
       preorderMode,
       preorderAvailability: preorderMode === "preorder_only"
@@ -3298,6 +3317,32 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, onSaved 
                   )}
                 </div>
               )}
+            </div>
+          </section>
+
+          <section>
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 flex items-center gap-2 after:flex-1 after:h-px after:bg-gray-100">Customer Display</p>
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+              <div className="min-w-0">
+                <Label className="text-sm font-semibold text-[#162B4D]">Show in Fresh Picks</Label>
+                <p data-testid="text-fresh-pick-count" className="mt-1 text-[11px] text-gray-600">
+                  Selected products appear on the customer display when active and in stock. {projectedFreshPickCount}/4 selected.
+                </p>
+                {preorderMode === "preorder_only" && (
+                  <p className="mt-1 text-[11px] text-orange-700">Preorder-only products cannot be selected.</p>
+                )}
+                {freshPickCount >= 4 && product?.showInFreshPicks !== true && (
+                  <p className="mt-1 text-[11px] text-orange-700">All four Fresh Picks slots are in use.</p>
+                )}
+              </div>
+              <Switch
+                data-testid="switch-show-in-fresh-picks"
+                aria-label="Show in Fresh Picks"
+                checked={showInFreshPicks}
+                disabled={!showInFreshPicks && (freshPickCount >= 4 || preorderMode === "preorder_only")}
+                onCheckedChange={setShowInFreshPicks}
+                className="data-[state=checked]:bg-[#1A56DB] flex-shrink-0"
+              />
             </div>
           </section>
 

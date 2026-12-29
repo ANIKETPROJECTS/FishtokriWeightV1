@@ -165,12 +165,27 @@ router.post("/products", async (req, res) => {
       name, description, category, subCategory, shortCode,
       price, originalPrice, discountPct, unit, weight, grossWeight, netWeight, pieces, serves, quantity,
       status, isArchived, imageUrl, limitedStockNote, lowStockThreshold,
-      recipes, sectionId, couponIds, preorderMode,
+      recipes, sectionId, couponIds, preorderMode, showInFreshPicks,
       preorderAvailability,
     } = req.body;
     if (!name) { res.status(400).json({ error: "ValidationError", message: "Name is required" }); return; }
     const validPreorderModes = new Set(["normal", "preorder_only"]);
     const normalizedPreorderMode = validPreorderModes.has(String(preorderMode)) ? String(preorderMode) : "normal";
+    if (showInFreshPicks !== undefined && typeof showInFreshPicks !== "boolean") {
+      res.status(400).json({ error: "ValidationError", message: "Fresh Picks selection must be true or false" });
+      return;
+    }
+    if (showInFreshPicks === true && normalizedPreorderMode === "preorder_only") {
+      res.status(400).json({ error: "ValidationError", message: "Preorder-only products cannot be selected for Fresh Picks" });
+      return;
+    }
+    if (showInFreshPicks === true) {
+      const selectedCount = await ctx.conn.db.collection("products").countDocuments({ showInFreshPicks: true });
+      if (selectedCount >= 4) {
+        res.status(409).json({ error: "FreshPicksLimit", message: "You can select up to four Fresh Picks per sub-hub." });
+        return;
+      }
+    }
     const availabilityResult = normalizePreorderAvailability(preorderAvailability);
     if (availabilityResult.error) {
       res.status(400).json({ error: "ValidationError", message: availabilityResult.error });
@@ -197,6 +212,7 @@ router.post("/products", async (req, res) => {
       status: status ?? "available",
       isArchived: isArchived === true,
       imageUrl: imageUrl ?? "",
+      showInFreshPicks: showInFreshPicks === true,
       limitedStockNote: limitedStockNote ?? "",
       lowStockThreshold: lowStockThreshold != null ? Number(lowStockThreshold) : 0,
       preorderMode: normalizedPreorderMode,
@@ -225,10 +241,14 @@ router.put("/products/:productId", async (req, res) => {
       name, description, category, subCategory, shortCode,
       price, originalPrice, discountPct, unit, weight, grossWeight, netWeight, pieces, serves, quantity,
       status, isArchived, imageUrl, limitedStockNote, lowStockThreshold,
-      recipes, sectionId, couponIds, preorderMode,
+      recipes, sectionId, couponIds, preorderMode, showInFreshPicks,
       preorderAvailability,
     } = req.body;
     const update: any = { updatedAt: new Date() };
+    if (showInFreshPicks !== undefined && typeof showInFreshPicks !== "boolean") {
+      res.status(400).json({ error: "ValidationError", message: "Fresh Picks selection must be true or false" });
+      return;
+    }
     if (name !== undefined) update.name = name;
     if (description !== undefined) update.description = description;
     if (category !== undefined) update.category = category;
@@ -247,6 +267,7 @@ router.put("/products/:productId", async (req, res) => {
     if (status !== undefined) update.status = status;
     if (isArchived !== undefined) update.isArchived = isArchived === true;
     if (imageUrl !== undefined) update.imageUrl = imageUrl;
+    if (showInFreshPicks !== undefined) update.showInFreshPicks = showInFreshPicks;
     if (limitedStockNote !== undefined) update.limitedStockNote = limitedStockNote;
     if (lowStockThreshold !== undefined) update.lowStockThreshold = Number(lowStockThreshold) || 0;
     if (preorderMode !== undefined) {
@@ -270,6 +291,21 @@ router.put("/products/:productId", async (req, res) => {
     if (couponIds !== undefined) update.couponIds = normalizeIdList(couponIds);
     const existing = await ctx.conn.db.collection("products").findOne({ _id: oid });
     if (!existing) { res.status(404).json({ error: "NotFound", message: "Product not found" }); return; }
+    const nextPreorderMode = preorderMode !== undefined ? String(preorderMode) : String(existing.preorderMode ?? "normal");
+    if (showInFreshPicks === true && nextPreorderMode === "preorder_only") {
+      res.status(400).json({ error: "ValidationError", message: "Preorder-only products cannot be selected for Fresh Picks" });
+      return;
+    }
+    if (showInFreshPicks === true && existing.showInFreshPicks !== true) {
+      const selectedCount = await ctx.conn.db.collection("products").countDocuments({
+        showInFreshPicks: true,
+        _id: { $ne: oid },
+      });
+      if (selectedCount >= 4) {
+        res.status(409).json({ error: "FreshPicksLimit", message: "You can select up to four Fresh Picks per sub-hub." });
+        return;
+      }
+    }
     const result = await ctx.conn.db.collection("products").findOneAndUpdate({ _id: oid }, { $set: update }, { returnDocument: "after" });
     if (!result) { res.status(404).json({ error: "NotFound", message: "Product not found" }); return; }
     if (couponIds !== undefined) {
