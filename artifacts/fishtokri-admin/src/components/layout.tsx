@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { clearAdminSessionCache, setAdminSession } from "@/lib/admin-session";
 import { LayoutDashboard, Warehouse, Users, LogOut, Building2, Store, Truck, UserCircle, ShoppingBasket, ClipboardList, Handshake, ChevronLeft, ChevronRight, Boxes, ChevronDown, FolderOpen, Landmark, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, FileText, Receipt, Package, History, Menu, X, FileBarChart, FileSpreadsheet, Trash2, Calculator, RefreshCw, Settings, Clock, MessageSquare, BookUser, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef } from "react";
@@ -179,8 +180,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return () => { document.body.style.overflow = prev; };
   }, [mobileOpen]);
 
-  const handleLogout = () => {
-    void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  const handleLogout = async () => {
+    let logoutSucceeded = false;
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      logoutSucceeded = response.ok;
+    } catch {
+      logoutSucceeded = false;
+    }
+    if (logoutSucceeded) setAdminSession(null);
+    else clearAdminSessionCache();
     sessionStorage.removeItem("fishtokri_admin");
     setLocation("/");
   };

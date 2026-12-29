@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type QrImageCropProps = {
   src: string;
@@ -17,15 +17,12 @@ export default function QrImageCrop({
   label,
   testId,
 }: QrImageCropProps) {
-  const [aspectRatio, setAspectRatio] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [imageState, setImageState] = useState<{ src: string; aspectRatio: number; failed: boolean } | null>(null);
+  const currentImageState = imageState?.src === src ? imageState : null;
+  const aspectRatio = currentImageState?.aspectRatio ?? 0;
+  const failed = currentImageState?.failed ?? false;
   const safeZoom = Math.min(2.5, Math.max(1, Number(zoom) || 1));
   const safePosition = Math.min(100, Math.max(0, Number(positionY) || 0));
-
-  useEffect(() => {
-    setAspectRatio(0);
-    setFailed(false);
-  }, [src]);
 
   const imageTop = aspectRatio
     ? (100 - safeZoom * aspectRatio * 100) * (safePosition / 100)
@@ -51,9 +48,14 @@ export default function QrImageCrop({
           }}
           onLoad={(event) => {
             const image = event.currentTarget;
-            setAspectRatio(image.naturalHeight / Math.max(1, image.naturalWidth));
+            const nextAspectRatio = image.naturalHeight / Math.max(1, image.naturalWidth);
+            setImageState({
+              src,
+              aspectRatio: Number.isFinite(nextAspectRatio) ? nextAspectRatio : 0,
+              failed: false,
+            });
           }}
-          onError={() => setFailed(true)}
+          onError={() => setImageState({ src, aspectRatio: 0, failed: true })}
         />
       )}
       {(!src || failed || !aspectRatio) && (

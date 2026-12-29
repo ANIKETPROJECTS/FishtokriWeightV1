@@ -1,6 +1,7 @@
 import { useLocation } from "wouter";
 import { ShieldCheck, ArrowRight } from "lucide-react";
 import { useEffect } from "react";
+import { loadAdminSession } from "@/lib/admin-session";
 
 const roles = [
   {
@@ -17,14 +18,11 @@ export default function RoleSelect() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/session", { credentials: "same-origin" })
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((session) => {
-        if (cancelled || !session?.admin) return;
-        sessionStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
-        setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
-      })
-      .catch(() => {});
+    loadAdminSession().then((admin) => {
+      if (cancelled || !admin) return;
+      sessionStorage.setItem("fishtokri_admin", JSON.stringify(admin));
+      setLocation(admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
+    });
     return () => { cancelled = true; };
   }, [setLocation]);
 

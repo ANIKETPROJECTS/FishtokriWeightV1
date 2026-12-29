@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { ArrowLeft, ShieldCheck, Warehouse, Store, Truck, Eye, EyeOff } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { loadAdminSession, setAdminSession } from "@/lib/admin-session";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -32,14 +33,11 @@ export default function Login() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/session", { credentials: "same-origin" })
-      .then(async (response) => response.ok ? response.json() : null)
-      .then((session) => {
-        if (cancelled || !session?.admin) return;
-        sessionStorage.setItem("fishtokri_admin", JSON.stringify(session.admin));
-        setLocation(session.admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
-      })
-      .catch(() => {});
+    loadAdminSession().then((admin) => {
+      if (cancelled || !admin) return;
+      sessionStorage.setItem("fishtokri_admin", JSON.stringify(admin));
+      setLocation(admin.role === "delivery_person" ? "/my-deliveries" : "/dashboard");
+    });
     return () => { cancelled = true; };
   }, [setLocation]);
 
@@ -53,6 +51,7 @@ export default function Login() {
   const persistAuth = (admin: any) => {
     const adminJson = JSON.stringify(admin);
     sessionStorage.setItem("fishtokri_admin", adminJson);
+    setAdminSession(admin);
   };
 
   const handleSubmit = (e: React.FormEvent) => {

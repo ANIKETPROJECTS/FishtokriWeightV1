@@ -142,7 +142,6 @@ export default function SettingsPage() {
   };
 
   const savePaymentQr = async () => {
-    if (!qrFile) return;
     setSavingQr(true);
     setQrError("");
     try {

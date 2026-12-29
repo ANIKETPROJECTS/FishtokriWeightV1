@@ -111,6 +111,8 @@ type PosCartDraft = {
   selectedProducts: PosSelectedProduct[];
   orderItems: PosOrderItem[];
   scaleEntries: PosScaleEntry[];
+  selectedSuperHubId: string;
+  selectedSubHubId: string;
   orderDeliveryType: "delivery" | "takeaway";
   posProductMode: "normal" | "preorder";
   mainPaymentMode: "upi" | "cash" | "card";
@@ -163,6 +165,8 @@ function readPosCartDraft(): PosCartDraft | null {
       selectedProducts,
       orderItems,
       scaleEntries,
+      selectedSuperHubId: typeof stored.selectedSuperHubId === "string" ? stored.selectedSuperHubId : "",
+      selectedSubHubId: typeof stored.selectedSubHubId === "string" ? stored.selectedSubHubId : "",
       orderDeliveryType: stored.orderDeliveryType === "delivery" ? "delivery" : "takeaway",
       posProductMode: stored.posProductMode === "preorder" ? "preorder" : "normal",
       mainPaymentMode: ["upi", "cash", "card"].includes(stored.mainPaymentMode) ? stored.mainPaymentMode : "cash",
@@ -905,6 +909,9 @@ export default function Orders() {
   const posDraftHydratedRef = useRef(false);
   const skipPosDraftWriteRef = useRef(false);
   const posDraftSaveFailedRef = useRef(false);
+  const hasInitialCartDraft = hasPosCartDraft(initialPosDraft);
+  const skipSubHubResetRef = useRef(hasInitialCartDraft);
+  const skipMenuResetRef = useRef(hasInitialCartDraft);
 
   const [activeTab, setActiveTab] = useState<"current" | "history" | "all" | "invoices" | "preorder" | "deleted">("all");
   const [invoiceOrder, setInvoiceOrder] = useState<any | null>(null);
@@ -1033,10 +1040,10 @@ export default function Orders() {
   // Hub & product picker state
   const [superHubs, setSuperHubs] = useState<any[]>([]);
   const [loadingSuperHubs, setLoadingSuperHubs] = useState(false);
-  const [selectedSuperHubId, setSelectedSuperHubId] = useState<string>("");
+  const [selectedSuperHubId, setSelectedSuperHubId] = useState<string>(() => initialPosDraft?.selectedSuperHubId ?? "");
   const [subHubs, setSubHubs] = useState<any[]>([]);
   const [loadingSubHubs, setLoadingSubHubs] = useState(false);
-  const [selectedSubHubId, setSelectedSubHubId] = useState<string>("");
+  const [selectedSubHubId, setSelectedSubHubId] = useState<string>(() => initialPosDraft?.selectedSubHubId ?? "");
   const [subHubPincodes, setSubHubPincodes] = useState<any[]>([]);
   const [subHubProducts, setSubHubProducts] = useState<any[]>([]);
   const [subHubCombos, setSubHubCombos] = useState<any[]>([]);
@@ -1182,6 +1189,14 @@ export default function Orders() {
     const draft = readPosCartDraft();
     if (hasPosCartDraft(draft)) {
       skipPosDraftWriteRef.current = true;
+      skipSubHubResetRef.current = draft.selectedSuperHubId
+        ? draft.selectedSuperHubId !== selectedSuperHubId
+        : !selectedSuperHubId;
+      skipMenuResetRef.current = draft.selectedSubHubId
+        ? draft.selectedSubHubId !== selectedSubHubId
+        : !selectedSubHubId;
+      if (draft.selectedSuperHubId) setSelectedSuperHubId(draft.selectedSuperHubId);
+      if (draft.selectedSubHubId) setSelectedSubHubId(draft.selectedSubHubId);
       setSelectedProducts(draft.selectedProducts);
       setOrderItems(draft.orderItems);
       setScaleEntries(draft.scaleEntries);
@@ -1193,7 +1208,7 @@ export default function Orders() {
       resetCreateForm();
     }
     setLocation("/orders/new");
-  }, [resetCreateForm, setLocation]);
+  }, [resetCreateForm, selectedSuperHubId, selectedSubHubId, setLocation]);
 
   // Keep an unfinished POS cart across admin route changes and browser reloads.
   // Edit-order pages are deliberately excluded; they must load the saved order.
@@ -1228,6 +1243,8 @@ export default function Orders() {
       selectedProducts,
       orderItems,
       scaleEntries,
+      selectedSuperHubId,
+      selectedSubHubId,
       orderDeliveryType,
       posProductMode,
       mainPaymentMode,
@@ -1249,7 +1266,7 @@ export default function Orders() {
     }
   }, [
     isCreatePage, isEditPage, editingOrderId, selectedProducts, orderItems, scaleEntries,
-    orderDeliveryType, posProductMode, mainPaymentMode, takeawayUnpaid, toast,
+    selectedSuperHubId, selectedSubHubId, orderDeliveryType, posProductMode, mainPaymentMode, takeawayUnpaid, toast,
   ]);
 
   useEffect(() => {
@@ -1329,9 +1346,6 @@ export default function Orders() {
   }, [isCreatePage, superHubs.length]);
 
   // Refs to avoid wiping pre-populated edit-form values when super/sub-hub effects fire.
-  const skipSubHubResetRef = useRef(false);
-  const skipMenuResetRef = useRef(false);
-
   // Load sub-hubs when super-hub changes
   // Auto-select hub for super_hub users when only one option is available.
   const adminScope = useMemo(() => getCurrentAdminScope(), []);

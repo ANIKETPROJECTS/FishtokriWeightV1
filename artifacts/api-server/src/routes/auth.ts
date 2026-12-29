@@ -430,7 +430,6 @@ router.put("/master-admin/payment-qr", requireAuth as any, requireMasterAdmin as
     }
     settings.paymentQr.cropZoom = crop.cropZoom;
     settings.paymentQr.cropPositionY = crop.cropPositionY;
-    settings.paymentQr.version = Date.now();
     await settings.save();
     res.json({ paymentQr: publicSettings(settings).paymentQr });
   } catch (err: any) {

@@ -109,6 +109,20 @@ export function useCustomerDisplay(payload: CdPayload, active: boolean) {
     } catch { /* next heartbeat retries */ }
   }, [token]);
 
+  const flushCartOnLeave = useCallback(() => {
+    void fetch(`${base()}/${token}/push`, {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify(latest.current),
+      keepalive: true,
+    }).catch(() => {});
+  }, [token]);
+
+  useEffect(() => {
+    if (!active) return;
+    return flushCartOnLeave;
+  }, [active, flushCartOnLeave]);
+
   const sig = JSON.stringify(merged);
   useEffect(() => {
     if (!active) return;

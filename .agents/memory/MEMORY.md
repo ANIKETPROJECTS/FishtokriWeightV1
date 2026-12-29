@@ -25,3 +25,4 @@
 - [Spreadsheet parser security](xlsx-parser-fork.md) — use the maintained SheetJS fork through the `xlsx` alias and smoke-test imports and exports.
 - [Generic UPI payment policy](generic-upi-payment-policy.md) — keep payment handling provider-neutral; use generic UPI mode without provider-specific markers or credential integrations.
 - [Zod version policy](zod-version-policy.md) — stay on Zod 3 with request limits; ask before a major migration and report its unresolved high advisory.
+- [Keep changes tightly scoped](scope-project-changes.md) — change only the requested FishKaata flow; avoid unrelated Admin behavior changes and broad scans.
