@@ -23,7 +23,8 @@ The frontend proxies `/api` requests to the API at port 8080 (configured in `vit
 | Secret | Purpose |
 |---|---|
 | `MONGODB_URI` | MongoDB Atlas connection string |
-| `SESSION_SECRET` | Express session signing |
+| `SESSION_SECRET` | Signs admin session tokens stored in HttpOnly cookies |
+| `MASTER_ADMIN_PASSWORD` | Only needed to initialize a master admin in an empty database |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary image uploads |
 | `CLOUDINARY_API_KEY` | Cloudinary image uploads |
 | `CLOUDINARY_API_SECRET` | Cloudinary image uploads |
@@ -68,6 +69,10 @@ Core secrets configured in the Replit Secrets panel:
 
 Optional image upload, printing, and WhatsApp features require their corresponding
 Cloudinary, QZ Tray, and WABA secrets before use.
+
+The separate `fish_purchase` sidecar is not part of the configured workflows. If it
+is run, configure `FISH_PURCHASE_ADMIN_PASSWORD` through Replit Secrets; the app
+does not contain a default admin password.
 
 The login screen is served at `/` — account type selection (Master Admin / Super Hub / Sub Hub / Delivery Partner). Users must exist in the `hub_users` MongoDB collection.
 
