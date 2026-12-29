@@ -1232,6 +1232,43 @@ export default function Orders() {
     setTakeawayUnpaid(draft.takeawayUnpaid);
   }, [isCreatePage, isEditPage, editingOrderId]);
 
+  const posDraftSnapshotRef = useRef<PosCartDraft | null>(null);
+  posDraftSnapshotRef.current = {
+    selectedProducts,
+    orderItems,
+    scaleEntries,
+    selectedSuperHubId,
+    selectedSubHubId,
+    orderDeliveryType,
+    posProductMode,
+    mainPaymentMode,
+    takeawayUnpaid,
+  };
+
+  const flushPosCartDraft = useCallback(() => {
+    if (!posDraftHydratedRef.current) return;
+    const draft = posDraftSnapshotRef.current;
+    if (!draft) return;
+    try {
+      if (hasPosCartDraft(draft)) localStorage.setItem(POS_CART_DRAFT_KEY, JSON.stringify(draft));
+      else localStorage.removeItem(POS_CART_DRAFT_KEY);
+    } catch {
+      // Keep route navigation working if browser storage is unavailable.
+    }
+  }, []);
+
+  // Save synchronously when leaving the POS route or page. The regular state
+  // effect below handles changes while POS stays open; this closes the gap
+  // when a cashier switches modules before that effect has run.
+  useEffect(() => {
+    if (!isCreatePage || isEditPage || editingOrderId) return;
+    window.addEventListener("pagehide", flushPosCartDraft);
+    return () => {
+      window.removeEventListener("pagehide", flushPosCartDraft);
+      flushPosCartDraft();
+    };
+  }, [isCreatePage, isEditPage, editingOrderId, flushPosCartDraft]);
+
   useEffect(() => {
     if (!isCreatePage || isEditPage || editingOrderId || !posDraftHydratedRef.current) return;
     if (skipPosDraftWriteRef.current) {
