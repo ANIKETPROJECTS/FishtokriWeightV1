@@ -252,12 +252,11 @@ async function attemptSend(
   const actuallyDelivered = topSuccess && sentCount >= 1 && errorsArr.length === 0;
 
   if (!actuallyDelivered) {
-    const errDetail = errorsArr.length > 0
-      ? errorsArr.map((e: any) => e.error ?? JSON.stringify(e)).join("; ")
-      : `success=${topSuccess} sent=${sentCount}`;
-    const errMsg = `[WhatsApp] Delivery failed: ${errDetail} | httpStatus=${httpStatus} | body=${rawText}`;
-    log.error({ templateName, phone: formattedPhone, httpStatus, response: data, attempt: attemptNum }, errMsg);
-    throw new Error(errMsg);
+    log.error(
+      { templateName, httpStatus, attempt: attemptNum },
+      "[WhatsApp] Delivery failed; response body omitted"
+    );
+    throw new Error(`WhatsApp delivery failed (HTTP ${httpStatus})`);
   }
 }
 
@@ -312,13 +311,11 @@ async function sendTemplate(
     Object.assign(varsObj, extraVars);
   }
 
-  let lastErr: unknown;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
       await attemptSend(templateName, formattedPhone, varsObj, apiKey, phoneId, attempt, logger);
       return; // success — stop
-    } catch (err) {
-      lastErr = err;
+    } catch {
       if (attempt < MAX_RETRIES) {
         const delay = attempt * 2000; // 2 s, 4 s …
         await new Promise((r) => setTimeout(r, delay));
@@ -328,7 +325,7 @@ async function sendTemplate(
 
   // All attempts failed
   logger.error(
-    { err: lastErr, templateName, phone: formattedPhone },
+    { templateName, attempts: MAX_RETRIES },
     `[WhatsApp] All ${MAX_RETRIES} attempts failed`
   );
 }

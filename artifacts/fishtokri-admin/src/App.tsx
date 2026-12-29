@@ -1,53 +1,54 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useEffect } from "react";
-import NotFound from "@/pages/not-found";
-import RoleSelect from "@/pages/role-select";
-import Login from "@/pages/login";
-import Dashboard from "@/pages/dashboard";
-import DeliveryDashboard from "@/pages/delivery-dashboard";
-import MyDeliveries from "@/pages/my-deliveries";
-import DeliveryHubs from "@/pages/delivery-hubs";
-import HubDetail from "@/pages/hub-detail";
-import SettingsPage from "@/pages/settings";
-import ResetAdminPassword from "@/pages/reset-admin-password";
-import Customers from "@/pages/customers";
-import Orders from "@/pages/orders";
-import ComingSoon from "@/pages/coming-soon";
-import SubHubMenuAdmin from "@/pages/sub-hub-menu-admin";
-import Vendors from "@/pages/vendors";
-import VendorInvoices from "@/pages/vendor-invoices";
-import VendorStatement from "@/pages/vendor-statement";
-import VendorManagementOverview from "@/pages/vendor-management-overview";
-import VendorItems from "@/pages/vendor-items";
-import VendorCategories from "@/pages/vendor-categories";
-import StockAdjustmentPage from "@/pages/stock-adjustment";
-import InventoryPage from "@/pages/inventory";
-import InventoryOverview from "@/pages/inventory-overview";
-import InventoryHistoryPage from "@/pages/inventory-history";
-import InventoryStockAdjustmentPage from "@/pages/inventory-stock-adjustment";
-import InventoryProductDetail from "@/pages/inventory-product-detail";
-import InventoryProductUsage from "@/pages/inventory-product-usage";
-import BankingOverview from "@/pages/banking-overview";
-import BankingAccounts from "@/pages/banking-accounts";
-import BankingReceipts from "@/pages/banking-receipts";
-import BankingPayments from "@/pages/banking-payments";
-import DeliveryReport from "@/pages/delivery-report";
-import DeliveryReportPerson from "@/pages/delivery-report-person";
-import DayEndReport from "@/pages/day-end-report";
-import WastageReport from "@/pages/wastage-report";
-import FishCalculatorPrice from "@/pages/fish-calculator-price";
-import FishCalculatorYield from "@/pages/fish-calculator-yield";
-import FishCalculatorHistory from "@/pages/fish-calculator-history";
-import FishCalculatorConfig from "@/pages/fish-calculator-config";
-import LiveChat from "@/pages/live-chat";
-import CustomerDisplayPreview from "@/pages/customer-display-preview";
-import CustomerDisplayLive from "@/pages/customer-display-live";
-import WaContacts from "@/pages/wa-contacts";
-import AnalyticsGate from "@/pages/analytics";
 import { Layout } from "@/components/layout";
+
+const NotFound = lazy(() => import("@/pages/not-found"));
+const RoleSelect = lazy(() => import("@/pages/role-select"));
+const Login = lazy(() => import("@/pages/login"));
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const DeliveryDashboard = lazy(() => import("@/pages/delivery-dashboard"));
+const MyDeliveries = lazy(() => import("@/pages/my-deliveries"));
+const DeliveryHubs = lazy(() => import("@/pages/delivery-hubs"));
+const HubDetail = lazy(() => import("@/pages/hub-detail"));
+const SettingsPage = lazy(() => import("@/pages/settings"));
+const ResetAdminPassword = lazy(() => import("@/pages/reset-admin-password"));
+const Customers = lazy(() => import("@/pages/customers"));
+const Orders = lazy(() => import("@/pages/orders"));
+const ComingSoon = lazy(() => import("@/pages/coming-soon"));
+const SubHubMenuAdmin = lazy(() => import("@/pages/sub-hub-menu-admin"));
+const Vendors = lazy(() => import("@/pages/vendors"));
+const VendorInvoices = lazy(() => import("@/pages/vendor-invoices"));
+const VendorStatement = lazy(() => import("@/pages/vendor-statement"));
+const VendorManagementOverview = lazy(() => import("@/pages/vendor-management-overview"));
+const VendorItems = lazy(() => import("@/pages/vendor-items"));
+const VendorCategories = lazy(() => import("@/pages/vendor-categories"));
+const StockAdjustmentPage = lazy(() => import("@/pages/stock-adjustment"));
+const InventoryPage = lazy(() => import("@/pages/inventory"));
+const InventoryOverview = lazy(() => import("@/pages/inventory-overview"));
+const InventoryHistoryPage = lazy(() => import("@/pages/inventory-history"));
+const InventoryStockAdjustmentPage = lazy(() => import("@/pages/inventory-stock-adjustment"));
+const InventoryProductDetail = lazy(() => import("@/pages/inventory-product-detail"));
+const InventoryProductUsage = lazy(() => import("@/pages/inventory-product-usage"));
+const BankingOverview = lazy(() => import("@/pages/banking-overview"));
+const BankingAccounts = lazy(() => import("@/pages/banking-accounts"));
+const BankingReceipts = lazy(() => import("@/pages/banking-receipts"));
+const BankingPayments = lazy(() => import("@/pages/banking-payments"));
+const DeliveryReport = lazy(() => import("@/pages/delivery-report"));
+const DeliveryReportPerson = lazy(() => import("@/pages/delivery-report-person"));
+const DayEndReport = lazy(() => import("@/pages/day-end-report"));
+const WastageReport = lazy(() => import("@/pages/wastage-report"));
+const FishCalculatorPrice = lazy(() => import("@/pages/fish-calculator-price"));
+const FishCalculatorYield = lazy(() => import("@/pages/fish-calculator-yield"));
+const FishCalculatorHistory = lazy(() => import("@/pages/fish-calculator-history"));
+const FishCalculatorConfig = lazy(() => import("@/pages/fish-calculator-config"));
+const LiveChat = lazy(() => import("@/pages/live-chat"));
+const CustomerDisplayPreview = lazy(() => import("@/pages/customer-display-preview"));
+const CustomerDisplayLive = lazy(() => import("@/pages/customer-display-live"));
+const WaContacts = lazy(() => import("@/pages/wa-contacts"));
+const AnalyticsGate = lazy(() => import("@/pages/analytics"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,7 +79,7 @@ function ProtectedRoute({
   component: Component,
   allowedRoles,
 }: {
-  component: React.ComponentType;
+  component: React.ElementType;
   // If undefined → any authenticated user. If provided → only listed roles.
   allowedRoles?: string[];
 }) {
@@ -151,6 +152,13 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground" role="status">
+                Loading page…
+              </div>
+            }
+          >
           <Switch>
             <Route path="/customer-display/:token">{(p) => <CustomerDisplayLive token={p.token} />}</Route>
             <Route path="/customer-display" component={CustomerDisplayPreview} />
@@ -365,6 +373,7 @@ function App() {
 
             <Route component={NotFound} />
           </Switch>
+          </Suspense>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

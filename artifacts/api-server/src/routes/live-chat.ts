@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { requireAuth } from "../middlewares/auth.js";
+import { queryLimit, queryPage, queryText } from "./query-utils.js";
 
 const router = Router();
 router.use(requireAuth as any);
@@ -29,8 +30,13 @@ router.get("/contacts", async (req, res) => {
 // ── GET /api/live-chat/messages/:number ──────────────────────────────────────
 router.get("/messages/:number", async (req, res) => {
   try {
-    const { number } = req.params;
-    const { page = "1", limit = "50" } = req.query as Record<string, string>;
+    const number = queryText(req.params.number, 24);
+    if (!/^\+?[0-9]{6,20}$/.test(number)) {
+      res.status(400).json({ error: "Invalid phone number" });
+      return;
+    }
+    const page = String(queryPage(req.query.page));
+    const limit = String(queryLimit(req.query.limit, 50, 100));
     const url = new URL(`${WABA_BASE}/get-messages`);
     url.searchParams.set("api-key", apiKey());
     url.searchParams.set("phoneNumberId", phoneId());

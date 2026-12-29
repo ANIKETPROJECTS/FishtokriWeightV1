@@ -18,7 +18,7 @@ catalog:
   '@vitejs/plugin-react': ^5.0.4
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  drizzle-orm: ^0.45.1
+  drizzle-orm: ^0.45.4
   framer-motion: ^12.23.24
   lucide-react: ^0.545.0
   react: 19.1.0
@@ -26,7 +26,7 @@ catalog:
   tailwind-merge: ^3.3.1
   tailwindcss: ^4.1.14
   tsx: ^4.21.0
-  vite: ^7.3.0
+  vite: ^7.3.8
   zod: 3.25.76
 
 minimumReleaseAge: 1440
@@ -43,6 +43,24 @@ onlyBuiltDependencies:
 
 overrides:
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
+  browserslist: ^4.28.7
+  body-parser: ^2.4.0
+  brace-expansion@1: ^1.1.21
+  brace-expansion@2: ^2.1.6
+  cross-spawn: ^7.1.1
+  dompurify: ^3.5.0
+  fflate: ^0.8.3
+  fast-uri: ^3.1.9
+  lodash: ^4.18.0
+  mongodb: ^7.8.0
+  nanoid@3: ^3.3.12
+  path-to-regexp: ^8.4.0
+  picomatch@2: ^2.3.2
+  picomatch@4: ^4.0.4
+  postcss: ^8.5.23
+  proxy-addr: ^2.0.8
+  source-map-js: ^1.2.2
+  tmp: ^0.2.6
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-arm64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-darwin-x64': '-'
   '@expo/ngrok-bin>@expo/ngrok-bin-freebsd-ia32': '-'

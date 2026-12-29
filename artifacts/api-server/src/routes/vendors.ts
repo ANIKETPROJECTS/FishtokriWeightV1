@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { mongoose } from "../db/index.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { denyIfNotMaster, loadScope, type ScopedRequest } from "../middlewares/scope.js";
+import { escapeRegex, queryLimit, queryPage, queryText } from "./query-utils.js";
 
 const router: IRouter = Router();
 router.use(requireAuth as any);
@@ -314,14 +315,19 @@ function serializeInventory(doc: any) {
 router.get("/", async (req: ScopedRequest, res) => {
   try {
     const Vendor = getVendorModel();
-    const { search, category, status, sort = "createdAt_desc", page = "1", limit = "20" } = req.query as Record<string, string>;
+    const search = queryText(req.query.search);
+    const category = queryText(req.query.category, 60);
+    const status = queryText(req.query.status, 24);
+    const sort = queryText(req.query.sort, 40) || "createdAt_desc";
+    const page = queryPage(req.query.page);
+    const limit = queryLimit(req.query.limit, 20);
 
     const filter: Record<string, any> = {};
     if (search) {
-      const regex = new RegExp(search, "i");
+      const regex = new RegExp(escapeRegex(search), "i");
       filter.$or = [{ name: regex }, { phone: regex }, { email: regex }, { address: regex }];
     }
-    if (category && category !== "all") filter.category = new RegExp(`^${category}$`, "i");
+    if (category && category !== "all") filter.category = new RegExp(`^${escapeRegex(category)}$`, "i");
     if (status && status !== "all") filter.status = status;
 
     // Non-master users only see vendors who have at least one purchase tied
@@ -329,8 +335,8 @@ router.get("/", async (req: ScopedRequest, res) => {
     const scopedVendorIds = await loadScopedVendorIds(req.scope);
     if (scopedVendorIds !== null) {
       if (scopedVendorIds.size === 0) {
-        const pageNumEmpty = Math.max(1, parseInt(page, 10));
-        const limitNumEmpty = Math.min(100, Math.max(1, parseInt(limit, 10)));
+        const pageNumEmpty = page;
+        const limitNumEmpty = limit;
         res.json({ vendors: [], total: 0, page: pageNumEmpty, limit: limitNumEmpty });
         return;
       }
@@ -348,8 +354,8 @@ router.get("/", async (req: ScopedRequest, res) => {
     else if (sort === "totalPurchases_desc") sortObj = { totalPurchases: -1 };
     else if (sort === "createdAt_asc") sortObj = { createdAt: 1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const pageNum = page;
+    const limitNum = limit;
     const skip = (pageNum - 1) * limitNum;
 
     const [vendors, total] = await Promise.all([
@@ -457,15 +463,19 @@ router.get("/next-invoice-number", async (req, res) => {
 router.get("/all-purchases", async (req: ScopedRequest, res) => {
   try {
     const Purchase = getPurchaseModel();
-    const { page = "1", limit = "30", search, vendorId, sort = "date_desc", dateFrom, dateTo } = req.query as Record<string, string>;
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const pageNum = queryPage(req.query.page);
+    const limitNum = queryLimit(req.query.limit, 30);
+    const search = queryText(req.query.search);
+    const vendorId = queryText(req.query.vendorId, 80);
+    const sort = queryText(req.query.sort, 40) || "date_desc";
+    const dateFrom = queryText(req.query.dateFrom, 10);
+    const dateTo = queryText(req.query.dateTo, 10);
     const skip = (pageNum - 1) * limitNum;
 
     const filter: Record<string, any> = {};
     if (vendorId) filter.vendorId = vendorId;
     if (search) {
-      const regex = new RegExp(search, "i");
+      const regex = new RegExp(escapeRegex(search), "i");
       filter.$or = [{ vendorName: regex }, { invoiceNumber: regex }];
     }
     if (dateFrom || dateTo) {
@@ -683,9 +693,8 @@ router.delete("/purchases/:purchaseId", async (req: ScopedRequest, res) => {
 router.get("/:vendorId/purchases", async (req: ScopedRequest, res) => {
   try {
     const Purchase = getPurchaseModel();
-    const { page = "1", limit = "20" } = req.query as Record<string, string>;
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const pageNum = queryPage(req.query.page);
+    const limitNum = queryLimit(req.query.limit, 20);
     const skip = (pageNum - 1) * limitNum;
 
     const filter: Record<string, any> = { vendorId: req.params.vendorId };
@@ -850,10 +859,11 @@ router.post("/:vendorId/purchases", async (req: ScopedRequest, res) => {
 router.get("/inventory/all", denyIfNotMaster as any, async (req, res) => {
   try {
     const Inventory = getInventoryModel();
-    const { search, sort = "productName_asc" } = req.query as Record<string, string>;
+    const search = queryText(req.query.search);
+    const sort = queryText(req.query.sort, 40) || "productName_asc";
 
     const filter: Record<string, any> = {};
-    if (search) filter.productName = new RegExp(search, "i");
+    if (search) filter.productName = new RegExp(escapeRegex(search), "i");
 
     let sortObj: Record<string, 1 | -1> = { productName: 1 };
     if (sort === "quantity_desc") sortObj = { totalQuantity: -1 };
@@ -960,14 +970,17 @@ router.post("/purchases/:id/receipts", async (req: ScopedRequest, res) => {
 router.get("/receipts", async (req: ScopedRequest, res) => {
   try {
     const Receipt = getReceiptModel();
-    const { vendorId, page = "1", limit = "30", search, dateFrom, dateTo } = req.query as Record<string, string>;
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const vendorId = queryText(req.query.vendorId, 80);
+    const pageNum = queryPage(req.query.page);
+    const limitNum = queryLimit(req.query.limit, 30);
+    const search = queryText(req.query.search);
+    const dateFrom = queryText(req.query.dateFrom, 10);
+    const dateTo = queryText(req.query.dateTo, 10);
     const skip = (pageNum - 1) * limitNum;
     const filter: Record<string, any> = {};
     if (vendorId) filter.vendorId = vendorId;
     if (search) {
-      const re = new RegExp(search, "i");
+      const re = new RegExp(escapeRegex(search), "i");
       filter.$or = [{ vendorName: re }, { invoiceNumber: re }, { reference: re }];
     }
     if (dateFrom || dateTo) {

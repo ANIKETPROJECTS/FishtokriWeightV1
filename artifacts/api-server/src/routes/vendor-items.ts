@@ -5,6 +5,7 @@ import { SuperHub } from "../db/models/super-hub.js";
 import { SubHub } from "../db/models/sub-hub.js";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
 import { denyIfNotMaster, loadScope, type ScopedRequest } from "../middlewares/scope.js";
+import { escapeRegex, queryLimit, queryPage, queryText } from "./query-utils.js";
 
 const router = createTypedRouter();
 router.use(requireAuth as any);
@@ -682,12 +683,13 @@ function isAdjustmentInScope(scope: ScopedRequest["scope"], adj: any): boolean {
 router.get("/stock-adjustments", async (req: ScopedRequest, res) => {
   try {
     const StockAdjustment = getStockAdjustmentModel();
-    const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
-    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "10"), 10)));
+    const page = queryPage(req.query.page);
+    const limit = queryLimit(req.query.limit, 10);
     const skip = (page - 1) * limit;
     const query: any = {};
-    if (req.query.search) {
-      const regex = { $regex: String(req.query.search), $options: "i" };
+    const search = queryText(req.query.search);
+    if (search) {
+      const regex = { $regex: escapeRegex(search), $options: "i" };
       query.$or = [{ reason: regex }, { createdBy: regex }];
     }
     const scopeFilter = adjustmentScopeFilter(req.scope);

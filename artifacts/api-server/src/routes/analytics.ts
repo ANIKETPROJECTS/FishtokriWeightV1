@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/auth.js";
 import { unlockAnalytics, requireAnalyticsPin } from "../middlewares/analytics-pin.js";
 import { loadScope, type ScopedRequest } from "../middlewares/scope.js";
 import { computeAnalytics, istParts, storefrontOrderIdRegex } from "../lib/analytics-engine.mjs";
+import { queryText } from "./query-utils.js";
 
 const router = Router();
 router.use(requireAuth as any);
@@ -129,7 +130,24 @@ router.get("/customers/search", async (req: ScopedRequest, res) => {
 // With no `from`, the whole history of the system is analysed.
 router.get("/overview", async (req: ScopedRequest, res) => {
   try {
-    const q = req.query as Record<string, string>;
+    const q = {
+      from: queryText(req.query.from, 10),
+      to: queryText(req.query.to, 10),
+      status: queryText(req.query.status, 32),
+      category: queryText(req.query.category, 100),
+      product: queryText(req.query.product, 120),
+      customer: queryText(req.query.customer, 140),
+    };
+    const validStatuses = new Set(["created", "pending", "confirmed", "out_for_delivery", "delivered", "takeaway", "handed_over", "cancelled"]);
+    if (
+      (req.query.from !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.from)) ||
+      (req.query.to !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.to)) ||
+      (q.status && !validStatuses.has(q.status)) ||
+      (req.query.customer !== undefined && !/^(id:[a-f\d]{24}|ph:[\d+ ]{1,32}|nm:.{1,100})$/i.test(q.customer))
+    ) {
+      res.status(400).json({ error: "ValidationError", message: "Invalid analytics filter" });
+      return;
+    }
     const scoped = scopeClauses(req);
     if (scoped === null) { res.json({ empty: true }); return; }
 

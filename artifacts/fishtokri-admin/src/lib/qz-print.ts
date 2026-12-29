@@ -97,7 +97,10 @@ function setupSecurity(): void {
     return (resolve: (sig: string) => void, reject: (err: unknown) => void) => {
       fetch("/api/sign-message", {
         method: "POST",
-        headers: { "Content-Type": "text/plain" },
+        headers: {
+          "Content-Type": "text/plain",
+          Authorization: `Bearer ${localStorage.getItem("fishtokri_token") || ""}`,
+        },
         body: toSign,
       })
         .then((res) => {

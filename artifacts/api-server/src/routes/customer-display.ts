@@ -88,6 +88,7 @@ function couponOffer(coupon: any) {
 }
 
 async function getDisplayCatalog(subHubId: string): Promise<DisplayCatalog | null> {
+  if (!validSubHubId(subHubId)) return null;
   const cached = displayCatalogCache.get(subHubId);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   const pending = displayCatalogLoads.get(subHubId);

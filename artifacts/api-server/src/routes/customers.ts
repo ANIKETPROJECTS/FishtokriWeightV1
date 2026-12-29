@@ -4,6 +4,7 @@ import { getCustomersConnection } from "../db/customers-connection.js";
 import { getSubHubDbConnection } from "../db/sub-hub-connections.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { loadScope, type ScopedRequest } from "../middlewares/scope.js";
+import { escapeRegex, queryLimit, queryPage, queryText } from "./query-utils.js";
 
 const router: IRouter = Router();
 router.use(requireAuth as any);
@@ -295,11 +296,14 @@ async function enrichCustomers(customers: any[], log?: any) {
 router.get("/", async (req: ScopedRequest, res) => {
   try {
     const Customer = await getCustomerModel();
-    const { search, sort = "createdAt_desc", page = "1", limit = "20" } = req.query as Record<string, string>;
+    const search = queryText(req.query.search);
+    const sort = queryText(req.query.sort, 40) || "createdAt_desc";
+    const page = queryPage(req.query.page);
+    const limit = queryLimit(req.query.limit, 20);
 
     const filter: Record<string, any> = {};
     if (search) {
-      const regex = new RegExp(search, "i");
+      const regex = new RegExp(escapeRegex(search), "i");
       filter.$or = [{ name: regex }, { phone: regex }];
     }
 
@@ -310,8 +314,8 @@ router.get("/", async (req: ScopedRequest, res) => {
       const hasAnyKeys =
         scopeKeys.phones.length > 0 || scopeKeys.emails.length > 0 || scopeKeys.objectIds.length > 0;
       if (!hasAnyKeys) {
-        const pageNumEmpty = Math.max(1, parseInt(page, 10));
-        const limitNumEmpty = Math.min(100, Math.max(1, parseInt(limit, 10)));
+        const pageNumEmpty = page;
+        const limitNumEmpty = limit;
         res.json({ customers: [], total: 0, page: pageNumEmpty, limit: limitNumEmpty });
         return;
       }
@@ -334,8 +338,8 @@ router.get("/", async (req: ScopedRequest, res) => {
     else if (sort === "createdAt_asc") sortObj = { createdAt: 1 };
     else if (sort === "createdAt_desc") sortObj = { createdAt: -1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
+    const pageNum = page;
+    const limitNum = limit;
     const skip = (pageNum - 1) * limitNum;
 
     const [customers, total] = await Promise.all([

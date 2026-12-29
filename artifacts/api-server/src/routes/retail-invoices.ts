@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { mongoose } from "../db/index.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { denyIfNotMaster, loadScope } from "../middlewares/scope.js";
+import { escapeRegex, queryLimit, queryPage, queryText } from "./query-utils.js";
 
 const router: IRouter = Router();
 router.use(requireAuth as any);
@@ -102,10 +103,15 @@ router.get("/next-invoice-number", async (req, res) => {
 router.get("/", async (req, res) => {
   try {
     const Model = getModel();
-    const { search, status, paymentMode, sort = "date_desc", page = "1", limit = "20" } = req.query as Record<string, string>;
+    const search = queryText(req.query.search);
+    const status = queryText(req.query.status, 24);
+    const paymentMode = queryText(req.query.paymentMode, 40);
+    const sort = queryText(req.query.sort, 40) || "date_desc";
+    const pageNum = queryPage(req.query.page);
+    const limitNum = queryLimit(req.query.limit, 20);
     const filter: Record<string, any> = {};
     if (search) {
-      const regex = new RegExp(search, "i");
+      const regex = new RegExp(escapeRegex(search), "i");
       filter.$or = [{ partyName: regex }, { invoiceNumber: regex }];
     }
     if (status && status !== "all") filter.status = status;
@@ -121,8 +127,6 @@ router.get("/", async (req, res) => {
     };
     const sortObj = sortMap[sort] ?? { invoiceDate: -1 };
 
-    const pageNum = Math.max(1, parseInt(page, 10));
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10)));
     const skip = (pageNum - 1) * limitNum;
 
     const [items, total] = await Promise.all([
