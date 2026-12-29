@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, Tooltip } from "recharts";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { FTS_COLOR, FTW_COLOR, PALETTE, GOOD, BAD, hexToRgb, initials } from "./format";
+import { FTS_COLOR, PALETTE, GOOD, BAD, hexToRgb, initials } from "./format";
 
 /* ─────────────────────────── Containers ─────────────────────────── */
 
@@ -35,11 +35,6 @@ export function Pill({ children, color = "#64748B", solid = false }: { children:
       {children}
     </span>
   );
-}
-
-export function ChannelTag({ channel }: { channel: "FTS" | "FTW" | string }) {
-  const color = channel === "FTW" ? FTW_COLOR : FTS_COLOR;
-  return <Pill color={color}>{channel}</Pill>;
 }
 
 export function Segmented<T extends string>({
@@ -262,28 +257,6 @@ export function BarList({ items, color = FTS_COLOR, empty }: { items: BarItem[];
         );
       })}
     </ul>
-  );
-}
-
-/** Two-segment proportion bar (e.g. FTS vs FTW share). */
-export function SplitBar({
-  a, b, aLabel = "FTS", bLabel = "FTW", aColor = FTS_COLOR, bColor = FTW_COLOR, format,
-}: {
-  a: number; b: number; aLabel?: string; bLabel?: string; aColor?: string; bColor?: string; format: (v: number) => string;
-}) {
-  const total = a + b;
-  const ap = total ? (a / total) * 100 : 50;
-  return (
-    <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-slate-100">
-        <div style={{ width: `${ap}%`, background: aColor }} />
-        <div style={{ width: `${100 - ap}%`, background: bColor }} />
-      </div>
-      <div className="mt-1.5 flex justify-between text-xs">
-        <span className="font-semibold" style={{ color: aColor }}>{aLabel} · {format(a)} <span className="text-slate-400">({total ? Math.round(ap) : 0}%)</span></span>
-        <span className="font-semibold" style={{ color: bColor }}>{bLabel} · {format(b)} <span className="text-slate-400">({total ? Math.round(100 - ap) : 0}%)</span></span>
-      </div>
-    </div>
   );
 }
 

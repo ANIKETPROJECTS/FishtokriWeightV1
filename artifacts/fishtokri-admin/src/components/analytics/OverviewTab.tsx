@@ -1,16 +1,16 @@
 import { useMemo } from "react";
 import {
-  IndianRupee, ShoppingBag, Receipt, Package, Users, XCircle, CalendarDays, Clock, Trophy, Layers, Repeat, Crown, Flame, ArrowRight,
+  IndianRupee, ShoppingBag, Receipt, Package, Users, XCircle, CalendarDays, Clock, Trophy, Layers, Repeat, Crown, Flame,
 } from "lucide-react";
-import { Card, Kpi, Donut, BarList, SplitBar, Highlight, Ring, Pill } from "./ui";
+import { Card, Kpi, Donut, BarList, Highlight, Ring, Pill } from "./ui";
 import { TrendChart } from "./charts";
 import {
-  inr, inrC, num, numC, monthLong, dayLong, hourLabel, WEEKDAY_LONG, PALETTE, FTS_COLOR, FTW_COLOR, BAD, argmax,
+  inr, inrC, num, monthLong, dayLong, hourLabel, WEEKDAY_LONG, PALETTE, FTS_COLOR, BAD, argmax,
 } from "./format";
 import { STATUS_COLORS, type TabProps } from "./types";
 
-export function OverviewTab({ data, open, goTab }: TabProps) {
-  const { kpis, channels, monthly, daily, months } = data;
+export function OverviewTab({ data, open }: TabProps) {
+  const { kpis, monthly, daily, months } = data;
   const cur = kpis.current;
   const ch = kpis.change;
 
@@ -86,42 +86,10 @@ export function OverviewTab({ data, open, goTab }: TabProps) {
           value={`${data.customers.topTenSharePct}% of revenue`} caption="Revenue concentration" />
       </div>
 
-      {/* Trend + channel glance */}
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card className="xl:col-span-2" title="Revenue over time" subtitle="Stacked by where the order came from">
+      {/* POS/admin order trend */}
+      <Card title="Revenue over time" subtitle="POS/admin sales and order volume">
           <TrendChart daily={daily} />
-        </Card>
-        <Card
-          title="POS vs Storefront at a glance"
-          subtitle="Orders entered by the team compared with customer-placed orders"
-          right={<button onClick={() => goTab("channels")} className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline">Full comparison <ArrowRight className="h-3 w-3" /></button>}
-        >
-          <div className="space-y-5">
-            <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Revenue</div>
-              <SplitBar a={channels.FTS.sales} b={channels.FTW.sales} format={inrC} />
-            </div>
-            <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Orders</div>
-              <SplitBar a={channels.FTS.orders} b={channels.FTW.orders} format={numC} />
-            </div>
-            <div>
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Customers (who ordered)</div>
-              <SplitBar a={channels.FTS.customers} b={channels.FTW.customers} format={numC} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl p-3 text-center" style={{ background: `${FTS_COLOR}10` }}>
-                <div className="text-[10px] font-semibold uppercase text-slate-500">POS avg order</div>
-                <div className="text-lg font-bold" style={{ color: FTS_COLOR }}>{inr(channels.FTS.aov)}</div>
-              </div>
-              <div className="rounded-xl p-3 text-center" style={{ background: `${FTW_COLOR}10` }}>
-                <div className="text-[10px] font-semibold uppercase text-slate-500">Storefront avg order</div>
-                <div className="text-lg font-bold" style={{ color: FTW_COLOR }}>{inr(channels.FTW.aov)}</div>
-              </div>
-            </div>
-          </div>
-        </Card>
-      </div>
+      </Card>
 
       {/* Where the money comes from */}
       <div className="grid gap-5 xl:grid-cols-3">
@@ -175,8 +143,7 @@ export function OverviewTab({ data, open, goTab }: TabProps) {
           <div className="mb-4 flex items-center gap-4">
             <Ring value={data.cancellations.rate} color={BAD} label="cancel rate" />
             <div className="min-w-0 flex-1 space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-slate-500">POS cancelled</span><b style={{ color: FTS_COLOR }}>{num(data.cancellations.byChannel.FTS.count)}</b></div>
-              <div className="flex justify-between"><span className="text-slate-500">Storefront cancelled</span><b style={{ color: FTW_COLOR }}>{num(data.cancellations.byChannel.FTW.count)}</b></div>
+              <div className="flex justify-between"><span className="text-slate-500">Cancelled POS/admin orders</span><b style={{ color: FTS_COLOR }}>{num(data.cancellations.count)}</b></div>
               <div className="flex justify-between"><span className="text-slate-500">Already paid</span><Pill color={BAD}>{inrC(data.cancellations.paid)}</Pill></div>
             </div>
           </div>

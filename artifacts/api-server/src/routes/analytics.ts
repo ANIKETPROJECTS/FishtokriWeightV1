@@ -6,7 +6,7 @@ import { SubHub } from "../db/models/sub-hub.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { unlockAnalytics, requireAnalyticsPin } from "../middlewares/analytics-pin.js";
 import { loadScope, type ScopedRequest } from "../middlewares/scope.js";
-import { computeAnalytics, istParts } from "../lib/analytics-engine.mjs";
+import { computeAnalytics, istParts, storefrontOrderIdRegex } from "../lib/analytics-engine.mjs";
 
 const router = Router();
 router.use(requireAuth as any);
@@ -16,9 +16,7 @@ router.use(loadScope as any);
 
 const DAY_MS = 86_400_000;
 const MAX_ORDERS = 60_000;
-const CATALOG_TTL_MS = 5 * 60 * 1000;
-const FTW_REGEX = new RegExp("^#*FTW", "i");
-
+const CATALOG_TTL_MS = 60 * 1000;
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const ORDER_PROJECTION = {
@@ -111,7 +109,7 @@ router.get("/customers/search", async (req: ScopedRequest, res) => {
     const orders = await ordersCollection();
     const stats = ids.length
       ? await orders.aggregate([
-          { $match: { $and: [{ isDeleted: { $ne: true } }, ...scoped, { customerId: { $in: ids } }, { status: { $ne: "cancelled" } }, { paymentStatus: { $ne: "failed" } }] } },
+          { $match: { $and: [{ isDeleted: { $ne: true } }, ...scoped, { orderId: { $not: storefrontOrderIdRegex } }, { customerId: { $in: ids } }, { status: { $ne: "cancelled" } }, { paymentStatus: { $ne: "failed" } }] } },
           { $group: { _id: "$customerId", orders: { $sum: 1 }, spend: { $sum: "$total" }, last: { $max: "$createdAt" } } },
         ]).toArray()
       : [];
@@ -127,7 +125,7 @@ router.get("/customers/search", async (req: ScopedRequest, res) => {
   }
 });
 
-// GET /api/analytics/overview?from&to&status&channel&category&product&customer
+// GET /api/analytics/overview?from&to&status&category&product&customer
 // With no `from`, the whole history of the system is analysed.
 router.get("/overview", async (req: ScopedRequest, res) => {
   try {
@@ -142,12 +140,7 @@ router.get("/overview", async (req: ScopedRequest, res) => {
       res.status(400).json({ error: "ValidationError", message: "Invalid date range" });
       return;
     }
-    const channel = q.channel === "FTS" || q.channel === "FTW" ? q.channel : "";
-
-    const scopeAnd: any[] = [{ isDeleted: { $ne: true } }, ...scoped];
-    const channelAnd: any[] = channel === "FTW"
-      ? [{ orderId: { $regex: FTW_REGEX } }]
-      : channel === "FTS" ? [{ orderId: { $not: FTW_REGEX } }] : [];
+    const scopeAnd: any[] = [{ isDeleted: { $ne: true } }, ...scoped, { orderId: { $not: storefrontOrderIdRegex } }];
     const statusAnd: any[] = q.status ? [{ status: q.status }] : [];
     const customerAnd: any[] = [];
     if (q.customer) {
@@ -155,7 +148,7 @@ router.get("/overview", async (req: ScopedRequest, res) => {
       if (!c) { res.status(400).json({ error: "ValidationError", message: "Invalid customer" }); return; }
       customerAnd.push(c);
     }
-    const filterAnd = [...scopeAnd, ...channelAnd, ...statusAnd, ...customerAnd];
+    const filterAnd = [...scopeAnd, ...statusAnd, ...customerAnd];
 
     const orders = await ordersCollection();
 
@@ -180,7 +173,7 @@ router.get("/overview", async (req: ScopedRequest, res) => {
       orders.find({ $and: [...filterAnd, { createdAt: range }] }, { projection: ORDER_PROJECTION as any })
         .sort({ createdAt: -1 }).allowDiskUse(true).limit(MAX_ORDERS).toArray();
 
-    const historyMatch = { $and: [...scopeAnd, ...channelAnd, { status: { $ne: "cancelled" } }, { paymentStatus: { $ne: "failed" } }] };
+    const historyMatch = { $and: [...scopeAnd, { status: { $ne: "cancelled" } }, { paymentStatus: { $ne: "failed" } }] };
     const hasItemFilter = !!(q.category || q.product);
 
     const [periodOrders, prevOrders, catalog, historyRaw] = await Promise.all([
@@ -201,27 +194,6 @@ router.get("/overview", async (req: ScopedRequest, res) => {
     const customerHistory = historyRaw
       .filter((h) => h._id)
       .map((h) => ({ key: `id:${h._id}`, name: h.name, phone: h.phone, first: h.first, last: h.last, count: h.count, spend: h.spend, firstOrderId: h.firstOrderId }));
-
-    // FTW payment funnel (includes soft-deleted failed checkouts)
-    let ftwFunnel: any = null;
-    if (channel !== "FTS" && !hasItemFilter) {
-      const funnelScope = [...scoped, ...customerAnd];
-      const rows = await orders.aggregate([
-        { $match: { $and: [...funnelScope, { orderId: { $regex: FTW_REGEX } }, { createdAt: createdRange }] } },
-        { $group: { _id: { ps: "$paymentStatus", cl: "$ftwPaymentCleanupReason" }, n: { $sum: 1 }, value: { $sum: "$total" } } },
-      ]).toArray();
-      const f = { attempts: 0, paid: 0, failed: 0, timedOut: 0, awaiting: 0, failedValue: 0, timedOutValue: 0, paidValue: 0 };
-      for (const r of rows) {
-        const ps = String(r._id?.ps ?? "");
-        const cl = String(r._id?.cl ?? "");
-        f.attempts += r.n;
-        if (["paid", "completed", "partial"].includes(ps)) { f.paid += r.n; f.paidValue += r.value || 0; }
-        else if (ps === "failed" && cl === "payment_timeout") { f.timedOut += r.n; f.timedOutValue += r.value || 0; }
-        else if (ps === "failed") { f.failed += r.n; f.failedValue += r.value || 0; }
-        else f.awaiting += r.n;
-      }
-      ftwFunnel = { ...f, successRate: f.attempts ? Math.round((f.paid / f.attempts) * 1000) / 10 : 0 };
-    }
 
     // Wallet snapshot is limited to customers whose orders are in the
     // signed-in admin's hub scope; non-master admins must not see global totals.
@@ -253,7 +225,7 @@ router.get("/overview", async (req: ScopedRequest, res) => {
       filters: { category: q.category || undefined, product: q.product || undefined, customerKey: q.customer || undefined },
       ctx: {
         catalog, now, rangeStart, rangeEnd: end, allTime: !explicitStart, explicitStart: !!explicitStart,
-        hasCompare: !!explicitStart, trend, customerHistory, ftwFunnel, wallet,
+         hasCompare: !!explicitStart, trend, customerHistory, wallet,
       },
     });
 

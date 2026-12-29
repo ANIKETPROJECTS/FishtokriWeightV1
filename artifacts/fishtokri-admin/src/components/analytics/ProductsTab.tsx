@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Search, TrendingUp, TrendingDown, Sparkles, Link2 } from "lucide-react";
 import { Card, Segmented, Heatmap, Thumb, Pill, Empty } from "./ui";
 import {
-  FTS_COLOR, FTW_COLOR, GOOD, BAD, WEEK_ORDER, WEEKDAY_SHORT, inr, inrC, num, argmax,
+  FTS_COLOR, GOOD, BAD, WEEK_ORDER, WEEKDAY_SHORT, inr, inrC, num, argmax,
 } from "./format";
 import type { TabProps, DetailTarget } from "./types";
 
@@ -99,7 +99,7 @@ export function ProductsTab({ data, open }: TabProps) {
 
       <Card
         title="Product leaderboard"
-        subtitle="Bar length = revenue. Blue part came from POS orders, orange part from storefront orders."
+        subtitle="Bar length = POS/admin revenue."
         right={
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -116,7 +116,6 @@ export function ProductsTab({ data, open }: TabProps) {
           <ul className="space-y-1">
             {filtered.slice(0, visible).map((p, i) => {
               const best = argmax(p.weekday);
-              const ftsW = p.sales ? (p.ftsSales / p.sales) * 100 : 0;
               return (
                 <li key={p.key}>
                   <button onClick={() => open(target(p))} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-slate-50">
@@ -128,8 +127,7 @@ export function ProductsTab({ data, open }: TabProps) {
                         <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-500">{p.category}</span>
                       </div>
                       <div className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-slate-100" style={{ width: `${Math.max(3, (p.sales / maxSales) * 100)}%` }}>
-                        <div style={{ width: `${ftsW}%`, background: FTS_COLOR }} />
-                        <div style={{ width: `${100 - ftsW}%`, background: FTW_COLOR }} />
+                        <div className="h-full w-full" style={{ background: FTS_COLOR }} />
                       </div>
                       <div className="mt-1 text-[11px] text-slate-400">
                         {num(p.qty)} {p.unit || "units"} · {num(p.orders)} orders · {num(p.customers)} customers · avg {inr(p.avgPrice)}/{p.unit || "unit"}

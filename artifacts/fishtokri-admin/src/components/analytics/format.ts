@@ -1,5 +1,4 @@
 export const FTS_COLOR = "#2563EB";
-export const FTW_COLOR = "#F97316";
 export const GOOD = "#10B981";
 export const BAD = "#EF4444";
 export const NAVY = "#162B4D";

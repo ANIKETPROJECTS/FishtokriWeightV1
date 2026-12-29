@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   computeAnalytics,
   channelOf,
+  isStorefrontOrder,
   istParts,
   cancelReasonBucket,
   normalizePayMode,
@@ -59,8 +60,12 @@ const baseCtx = (extra = {}) => ({
 
 test("channel is decided by the order id prefix", () => {
   assert.equal(channelOf({ orderId: "#FTW1002" }), "FTW");
+  assert.equal(channelOf({ orderId: "#FTN1002" }), "FTW");
   assert.equal(channelOf({ orderId: "FTW9" }), "FTW");
+  assert.equal(isStorefrontOrder({ orderId: "#FTN1002" }), true);
+  assert.equal(isStorefrontOrder({ orderId: "#FTW1002" }), true);
   assert.equal(channelOf({ orderId: "#FTS1001" }), "FTS");
+  assert.equal(isStorefrontOrder({ orderId: "#FTS1001" }), false);
   assert.equal(channelOf({ orderId: "#ADM77" }), "FTS");
   assert.equal(channelOf({}), "FTS");
 });

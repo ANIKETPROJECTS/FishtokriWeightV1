@@ -26,9 +26,15 @@ const bump = (map, key, make) => {
   return v;
 };
 
-/** FTW = storefront (website/app) orders; everything else is FTS (admin / phone / store). */
+/** Storefront order IDs start with FT but not FTS (currently FTN and FTW). */
+export const storefrontOrderIdRegex = /^#*FT([^S]|$)/i;
+
+export function isStorefrontOrder(order) {
+  return storefrontOrderIdRegex.test(String(order?.orderId ?? ""));
+}
+
 export function channelOf(order) {
-  return /^#*FTW/i.test(String(order?.orderId ?? "")) ? "FTW" : "FTS";
+  return isStorefrontOrder(order) ? "FTW" : "FTS";
 }
 
 export function istParts(date) {

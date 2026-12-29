@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { Card, Segmented, Avatar, Pill, Kpi, BarList, Empty } from "./ui";
 import { WeekdayBars } from "./charts";
 import {
-  FTS_COLOR, FTW_COLOR, WEEKDAY_SHORT, WEEKDAY_LONG, DAYPARTS, inr, inrC, num, daysAgo, dateLabel,
+  WEEKDAY_SHORT, WEEKDAY_LONG, DAYPARTS, inr, inrC, num, daysAgo, dateLabel,
 } from "./format";
 import { SEGMENT_COLORS, type TabProps, type DetailTarget } from "./types";
 
@@ -20,7 +20,7 @@ export function CustomerSearch({ onPick, autoFocus = false }: { onPick: (t: Deta
   }, [q]);
 
   const { data, isFetching } = useQuery({
-    queryKey: ["analytics-customer-search", term],
+    queryKey: ["analytics-customer-search", "pos-only", term],
     queryFn: () => apiFetch(`/api/analytics/customers/search?q=${encodeURIComponent(term)}`),
     enabled: term.length >= 2,
     staleTime: 30_000,
@@ -184,10 +184,6 @@ export function CustomersTab({ data, open }: TabProps) {
                     </td>
                     <td className="py-2.5 pr-3 text-right">
                       <div className="font-bold tabular-nums text-[#162B4D]">{c.orders}</div>
-                      <div className="flex justify-end gap-1 text-[10px] font-semibold">
-                        {c.fts > 0 && <span style={{ color: FTS_COLOR }}>FTS {c.fts}</span>}
-                        {c.ftw > 0 && <span style={{ color: FTW_COLOR }}>FTW {c.ftw}</span>}
-                      </div>
                     </td>
                     <td className="py-2.5 pr-3">
                       <div className="font-bold tabular-nums text-[#162B4D]">{inr(c.spend)}</div>

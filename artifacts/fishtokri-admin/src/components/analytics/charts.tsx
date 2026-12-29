@@ -4,7 +4,7 @@ import {
 } from "recharts";
 import { Segmented, DeltaPill, Pill } from "./ui";
 import {
-  FTS_COLOR, FTW_COLOR, WEEK_ORDER, WEEKDAY_SHORT, inr, inrC, numC, num, dayLabel, dayLong, monthLabel, monthLong, hexToRgb,
+  FTS_COLOR, WEEK_ORDER, WEEKDAY_SHORT, inr, inrC, numC, num, dayLabel, dayLong, monthLabel, monthLong, hexToRgb,
 } from "./format";
 
 type Grain = "day" | "week" | "month";
@@ -23,19 +23,17 @@ function defaultGrain(days: number): Grain {
 
 const axisStyle = { fontSize: 11, fill: "#94A3B8" };
 
-/* ───────────── Revenue / orders over time (stacked FTS + FTW) ───────────── */
-export function TrendChart({ daily, height = 300, showSplit = true }: { daily: any[]; height?: number; showSplit?: boolean }) {
+/* ───────────── POS/admin revenue and order volume over time ───────────── */
+export function TrendChart({ daily, height = 300 }: { daily: any[]; height?: number }) {
   const [metric, setMetric] = useState<"sales" | "orders">("sales");
   const [grain, setGrain] = useState<Grain>(() => defaultGrain(daily.length));
 
   const rows = useMemo(() => {
-    const map = new Map<string, { key: string; fts: number; ftw: number; total: number }>();
+    const map = new Map<string, { key: string; value: number }>();
     for (const d of daily) {
       const key = grain === "day" ? d.date : grain === "week" ? weekStart(d.date) : d.date.slice(0, 7);
-      const row = map.get(key) ?? { key, fts: 0, ftw: 0, total: 0 };
-      const fts = metric === "sales" ? d.ftsSales : d.ftsOrders;
-      const ftw = metric === "sales" ? d.ftwSales : d.ftwOrders;
-      row.fts += fts; row.ftw += ftw; row.total += fts + ftw;
+      const row = map.get(key) ?? { key, value: 0 };
+      row.value += metric === "sales" ? d.sales : d.orders;
       map.set(key, row);
     }
     return [...map.values()].sort((a, b) => a.key.localeCompare(b.key)).map((r) => ({
@@ -49,17 +47,10 @@ export function TrendChart({ daily, height = 300, showSplit = true }: { daily: a
 
   const tooltip = ({ active, payload, label }: any) => {
     if (!active || !payload?.length) return null;
-    const r = payload[0].payload;
     return (
       <div className="rounded-lg border bg-white p-2.5 text-xs shadow-lg">
         <div className="mb-1 font-semibold text-slate-800">{label}</div>
-        {showSplit && (
-          <>
-            <div className="flex justify-between gap-6"><span style={{ color: FTS_COLOR }}>FTS</span><b>{fmt(r.fts)}</b></div>
-            <div className="flex justify-between gap-6"><span style={{ color: FTW_COLOR }}>FTW</span><b>{fmt(r.ftw)}</b></div>
-          </>
-        )}
-        <div className="mt-1 flex justify-between gap-6 border-t pt-1"><span>Total</span><b>{fmt(r.total)}</b></div>
+        <div className="flex justify-between gap-6"><span>{metric === "sales" ? "Revenue" : "Orders"}</span><b>{fmt(payload[0].value)}</b></div>
       </div>
     );
   };
@@ -78,10 +69,7 @@ export function TrendChart({ daily, height = 300, showSplit = true }: { daily: a
               <XAxis dataKey="label" tick={axisStyle} tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={tick} width={66} />
               <Tooltip content={tooltip} />
-              {/* Recharts 2 cannot see series wrapped in a <>fragment</> under React 19, so each series is its own conditional child. */}
-              {showSplit && <Area type="monotone" dataKey="fts" stackId="1" stroke={FTS_COLOR} fill={FTS_COLOR} fillOpacity={0.35} isAnimationActive={false} />}
-              {showSplit && <Area type="monotone" dataKey="ftw" stackId="1" stroke={FTW_COLOR} fill={FTW_COLOR} fillOpacity={0.45} isAnimationActive={false} />}
-              {!showSplit && <Area type="monotone" dataKey="total" stroke={FTS_COLOR} fill={FTS_COLOR} fillOpacity={0.3} isAnimationActive={false} />}
+              <Area type="monotone" dataKey="value" stroke={FTS_COLOR} fill={FTS_COLOR} fillOpacity={0.3} isAnimationActive={false} />
             </AreaChart>
           ) : (
             <BarChart data={rows} margin={{ left: 0, right: 8, top: 8 }}>
@@ -89,19 +77,11 @@ export function TrendChart({ daily, height = 300, showSplit = true }: { daily: a
               <XAxis dataKey="label" tick={axisStyle} tickLine={false} axisLine={false} minTickGap={12} />
               <YAxis tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={tick} width={66} />
               <Tooltip content={tooltip} cursor={{ fill: "#F1F5F9" }} />
-              {showSplit && <Bar dataKey="fts" stackId="1" fill={FTS_COLOR} isAnimationActive={false} />}
-              {showSplit && <Bar dataKey="ftw" stackId="1" fill={FTW_COLOR} radius={[4, 4, 0, 0]} isAnimationActive={false} />}
-              {!showSplit && <Bar dataKey="total" fill={FTS_COLOR} radius={[4, 4, 0, 0]} isAnimationActive={false} />}
+              <Bar dataKey="value" fill={FTS_COLOR} radius={[4, 4, 0, 0]} isAnimationActive={false} />
             </BarChart>
           )}
         </ResponsiveContainer>
       </div>
-      {showSplit && (
-        <div className="mt-2 flex justify-center gap-4 text-xs text-slate-500">
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTS_COLOR }} />POS / team</span>
-          <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: FTW_COLOR }} />Storefront</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -159,7 +139,7 @@ export function HourBars({ values, height = 220 }: { values: number[]; height?: 
 }
 
 /* ───────────── Monthly revenue with month-on-month growth chips ───────────── */
-export function MonthlyChart({ monthly, height = 260, split = true }: { monthly: any[]; height?: number; split?: boolean }) {
+export function MonthlyChart({ monthly, height = 260 }: { monthly: any[]; height?: number }) {
   const growth = monthly.map((m, i) => (i === 0 || !monthly[i - 1].sales ? null : Math.round(((m.sales - monthly[i - 1].sales) / monthly[i - 1].sales) * 1000) / 10));
   const rows = monthly.map((m) => ({ ...m, label: monthLabel(m.month) }));
   return (
@@ -172,9 +152,7 @@ export function MonthlyChart({ monthly, height = 260, split = true }: { monthly:
             <YAxis yAxisId="l" tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={inrC} width={66} />
             <YAxis yAxisId="r" orientation="right" tick={axisStyle} tickLine={false} axisLine={false} width={40} />
             <Tooltip formatter={(v: any, n: any) => [n === "Orders" ? num(Number(v)) : inr(Number(v)), n]} />
-            {split && <Bar yAxisId="l" dataKey="ftsSales" name="FTS revenue" stackId="a" fill={FTS_COLOR} isAnimationActive={false} />}
-            {split && <Bar yAxisId="l" dataKey="ftwSales" name="FTW revenue" stackId="a" fill={FTW_COLOR} radius={[5, 5, 0, 0]} isAnimationActive={false} />}
-            {!split && <Bar yAxisId="l" dataKey="sales" name="Revenue" fill={FTS_COLOR} radius={[5, 5, 0, 0]} isAnimationActive={false} />}
+            <Bar yAxisId="l" dataKey="sales" name="Revenue" fill={FTS_COLOR} radius={[5, 5, 0, 0]} isAnimationActive={false} />
             <Line yAxisId="r" type="monotone" dataKey="orders" name="Orders" stroke="#162B4D" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
           </ComposedChart>

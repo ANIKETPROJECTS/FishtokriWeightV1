@@ -9,11 +9,9 @@ export function exportAnalyticsExcel(data: any, fileLabel: string) {
   };
 
   const total = data.kpis.current;
-  const fts = data.channels.FTS;
-  const ftw = data.channels.FTW;
-  const line = (metric: string, pick: (s: any) => number) => ({ Metric: metric, Total: pick(total), FTS: pick(fts), FTW: pick(ftw) });
+  const line = (metric: string, pick: (s: any) => number) => ({ Metric: metric, Value: pick(total) });
   add("Summary", [
-    { Metric: "Period", Total: data.meta.allTime ? `All time (${data.meta.from} to ${data.meta.to})` : `${data.meta.from} to ${data.meta.to}`, FTS: "", FTW: "" },
+    { Metric: "Period", Value: data.meta.allTime ? `All time (${data.meta.from} to ${data.meta.to})` : `${data.meta.from} to ${data.meta.to}` },
     line("Revenue (₹)", (s) => s.sales),
     line("Orders", (s) => s.orders),
     line("Customers", (s) => s.customers),
@@ -26,17 +24,14 @@ export function exportAnalyticsExcel(data: any, fileLabel: string) {
   ]);
 
   add("Monthly", data.monthly.map((m: any) => ({
-    Month: m.month, "Revenue (₹)": m.sales, Orders: m.orders, "FTS revenue (₹)": m.ftsSales, "FTW revenue (₹)": m.ftwSales,
-    "FTS orders": m.ftsOrders, "FTW orders": m.ftwOrders, Cancelled: m.cancelled, Customers: m.customers, "Avg order (₹)": m.aov,
-    "New customers via FTS": m.newFts, "New customers via FTW": m.newFtw,
+    Month: m.month, "Revenue (₹)": m.sales, Orders: m.orders, Cancelled: m.cancelled,
+    Customers: m.customers, "Avg order (₹)": m.aov, "New customers": m.newFts,
   })));
   add("Daily", data.daily.map((d: any) => ({
-    Date: d.date, "Revenue (₹)": d.sales, Orders: d.orders, "FTS revenue (₹)": d.ftsSales, "FTW revenue (₹)": d.ftwSales,
-    "FTS orders": d.ftsOrders, "FTW orders": d.ftwOrders, Cancelled: d.cancelled,
+    Date: d.date, "Revenue (₹)": d.sales, Orders: d.orders, Cancelled: d.cancelled,
   })));
   add("Weekday", WEEK_ORDER.map((i) => ({
     Weekday: WEEKDAY_LONG[i], Orders: data.weekday[i].orders, "Revenue (₹)": data.weekday[i].sales,
-    "FTS orders": data.weekday[i].fts, "FTW orders": data.weekday[i].ftw,
   })));
   add("Weekday x Hour (orders)", WEEK_ORDER.map((i) => {
     const row: Record<string, any> = { Weekday: WEEKDAY_LONG[i] };
@@ -47,7 +42,7 @@ export function exportAnalyticsExcel(data: any, fileLabel: string) {
   add("Products", data.products.list.map((p: any) => {
     const row: Record<string, any> = {
       Product: p.name, Category: p.category, Unit: p.unit, "Quantity sold": p.qty, "Revenue (₹)": p.sales, Orders: p.orders,
-      Customers: p.customers, "Avg price (₹)": p.avgPrice, "FTS revenue (₹)": p.ftsSales, "FTW revenue (₹)": p.ftwSales,
+      Customers: p.customers, "Avg price (₹)": p.avgPrice,
       "Best weekday": p.bestDay >= 0 ? WEEKDAY_LONG[p.bestDay] : "",
     };
     WEEK_ORDER.forEach((i) => { row[`Qty ${WEEKDAY_SHORT[i]}`] = p.weekday[i]; });
@@ -55,11 +50,11 @@ export function exportAnalyticsExcel(data: any, fileLabel: string) {
   }));
   add("Categories", data.categories.map((c: any) => ({
     Category: c.category, "Revenue (₹)": c.sales, "Quantity": c.qty, Orders: c.orders, Products: c.products, Customers: c.customers,
-    "FTS revenue (₹)": c.ftsSales, "FTW revenue (₹)": c.ftwSales, "Best weekday": c.bestDay >= 0 ? WEEKDAY_LONG[c.bestDay] : "",
+    "Best weekday": c.bestDay >= 0 ? WEEKDAY_LONG[c.bestDay] : "",
   })));
 
   add("Top customers", data.customers.top.map((c: any) => ({
-    Customer: c.name, Phone: c.phone, Orders: c.orders, "Spend (₹)": c.spend, "Avg order (₹)": c.aov, "FTS orders": c.fts, "FTW orders": c.ftw,
+    Customer: c.name, Phone: c.phone, Orders: c.orders, "Spend (₹)": c.spend, "Avg order (₹)": c.aov,
     "Orders most on": c.favDay >= 0 ? WEEKDAY_LONG[c.favDay] : "", "Usually orders in": c.favDaypart >= 0 ? DAYPARTS[c.favDaypart] : "",
     "Favourite product": c.topProduct, "Favourite category": c.topCategory, "First order": c.firstOrder, "Last order": c.lastOrder,
   })));
@@ -67,7 +62,7 @@ export function exportAnalyticsExcel(data: any, fileLabel: string) {
     Customer: c.name, Phone: c.phone, Orders: c.orders, "Usual gap (days)": c.avgGapDays, "Days since last order": c.daysSinceLast,
     "Overdue by (days)": c.overdueByDays, "Lifetime spend (₹)": c.spend,
   })));
-  add("Payment modes", data.paymentModes.map((p: any) => ({ Mode: p.mode, Orders: p.orders, "Amount (₹)": p.amount, FTS: p.fts, FTW: p.ftw })));
+  add("Payment modes", data.paymentModes.map((p: any) => ({ Mode: p.mode, Orders: p.orders, "Amount (₹)": p.amount })));
   add("Cancellations", data.cancellations.reasons.map((r: any) => ({ Reason: r.reason, Orders: r.count, "Order value (₹)": r.value })));
 
   XLSX.writeFile(wb, `fishtokri-analytics-${fileLabel}.xlsx`);

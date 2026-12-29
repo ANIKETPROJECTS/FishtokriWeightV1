@@ -1,30 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import {
-  BarChart3, Loader2, SlidersHorizontal, LayoutDashboard, GitCompare, Clock, Package, Layers, Users, FilterX, LockKeyhole,
+  BarChart3, Loader2, SlidersHorizontal, LayoutDashboard, Clock, Package, Layers, Users, FilterX, LockKeyhole,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiFetch, setAnalyticsAccess } from "@/lib/api";
-import { Segmented } from "@/components/analytics/ui";
 import { OverviewTab } from "@/components/analytics/OverviewTab";
-import { ChannelsTab } from "@/components/analytics/ChannelsTab";
 import { TimingTab } from "@/components/analytics/TimingTab";
 import { ProductsTab } from "@/components/analytics/ProductsTab";
 import { CategoriesTab } from "@/components/analytics/CategoriesTab";
 import { CustomersTab } from "@/components/analytics/CustomersTab";
 import { DetailDrawer } from "@/components/analytics/DetailDrawer";
-import type { Channel, DetailTarget, TabId } from "@/components/analytics/types";
+import type { DetailTarget, TabId } from "@/components/analytics/types";
 import {
-  FTS_COLOR, FTW_COLOR, istDay, istMonth, lastDayOfMonth, monthsBetween, monthLong, shiftMonth, dateLabel,
+  istDay, istMonth, lastDayOfMonth, monthsBetween, monthLong, shiftMonth, dateLabel,
 } from "@/components/analytics/format";
 
 type Period = "all" | "this" | "last" | "month" | "custom";
 
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "channels", label: "POS vs Storefront", icon: GitCompare },
   { id: "timing", label: "Sales & Timing", icon: Clock },
   { id: "products", label: "Products", icon: Package },
   { id: "categories", label: "Categories", icon: Layers },
@@ -105,7 +102,6 @@ function Analytics() {
   const [month, setMonth] = useState(thisMonth);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState(today);
-  const [channel, setChannel] = useState<Channel>("ALL");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [product, setProduct] = useState("");
@@ -128,24 +124,26 @@ function Analytics() {
   const filterParams = useMemo(() => {
     const p = new URLSearchParams();
     if (range.from) { p.set("from", range.from); p.set("to", range.to); }
-    if (channel !== "ALL") p.set("channel", channel);
     if (status) p.set("status", status);
     if (category) p.set("category", category);
     if (product) p.set("product", product);
     return p.toString();
-  }, [range, channel, status, category, product]);
+  }, [range, status, category, product]);
 
   const { data, isLoading, isFetching, error } = useQuery({
-    queryKey: ["analytics-overview", filterParams],
+    queryKey: ["analytics-overview", "pos-only", filterParams],
     queryFn: () => apiFetch(`/api/analytics/overview?${filterParams}`),
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const { data: options } = useQuery({
     queryKey: ["analytics-options"],
     queryFn: () => apiFetch("/api/analytics/options"),
-    staleTime: 5 * 60_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
   useEffect(() => {
     if (data?.meta?.systemStart && !systemStart) setSystemStart(data.meta.systemStart);
@@ -162,20 +160,18 @@ function Analytics() {
     [options, category],
   );
 
-  const activeFilterCount = [status, category, product].filter(Boolean).length + (channel !== "ALL" ? 1 : 0);
-  const clearFilters = () => { setChannel("ALL"); setStatus(""); setCategory(""); setProduct(""); };
+  const activeFilterCount = [status, category, product].filter(Boolean).length;
+  const clearFilters = () => { setStatus(""); setCategory(""); setProduct(""); };
 
   const push = (t: DetailTarget) => setStack((s) => [...s, t]);
   const back = () => setStack((s) => s.slice(0, -1));
   const close = () => setStack([]);
 
-  const tabProps = data && !data.empty ? { data, channel, open: push, goTab: setTab } : null;
+  const tabProps = data && !data.empty ? { data, open: push } : null;
   const noOrders = data && !data.empty && data.kpis.current.orders === 0 && data.kpis.current.cancelledOrders === 0;
 
   const periodText = !data?.meta ? "" : data.meta.allTime ? "All time" : "Selected period";
   const rangeText = data?.meta ? `${dateLabel(data.meta.from)} – ${dateLabel(data.meta.to)}` : "";
-  const channelText = channel === "ALL" ? "POS + storefront orders" : channel === "FTS" ? "POS orders only" : "storefront orders only";
-
   const sel = "h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-400";
   const headerSlot = document.getElementById("page-header-slot");
   const headerContent = (
@@ -187,7 +183,7 @@ function Analytics() {
         <h1 className="truncate text-sm font-bold leading-tight text-[#162B4D]">Business Analytics</h1>
         <p className="truncate text-[10px] leading-tight text-slate-500">
           {data?.meta
-            ? `${periodText} · ${rangeText} · ${channelText}`
+            ? `${periodText} · ${rangeText} · POS/admin orders`
             : "Loading the whole business history…"}
         </p>
       </div>
@@ -227,19 +223,6 @@ function Analytics() {
                   <input type="date" value={customTo} min={customFrom || undefined} max={today} onChange={(e) => setCustomTo(e.target.value)} className={sel} />
                 </div>
               )}
-            </div>
-
-            <div className="flex items-center gap-2">
-            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">Sales channel</span>
-              <Segmented
-                value={channel}
-                onChange={setChannel}
-                options={[
-                  { value: "ALL", label: "All" },
-                  { value: "FTS", label: "POS / team", color: FTS_COLOR },
-                  { value: "FTW", label: "Storefront", color: FTW_COLOR },
-                ]}
-              />
             </div>
 
             <button
@@ -318,13 +301,12 @@ function Analytics() {
         {tabProps && !noOrders && (
           <div className={isFetching ? "opacity-60 transition-opacity" : "transition-opacity"}>
             {tab === "overview" && <OverviewTab {...tabProps} />}
-            {tab === "channels" && <ChannelsTab {...tabProps} />}
             {tab === "timing" && <TimingTab {...tabProps} />}
             {tab === "products" && <ProductsTab {...tabProps} />}
             {tab === "categories" && <CategoriesTab {...tabProps} />}
             {tab === "customers" && <CustomersTab {...tabProps} />}
             <p className="mt-6 text-center text-[11px] text-slate-400">
-              Revenue includes valid FishKaata POS and storefront orders; cancelled orders and failed online payments are excluded. Times are India time.
+              Revenue includes valid FishKaata POS/admin orders; cancelled orders and failed payments are excluded. Times are India time.
             </p>
           </div>
         )}

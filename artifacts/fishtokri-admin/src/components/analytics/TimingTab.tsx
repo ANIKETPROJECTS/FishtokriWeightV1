@@ -131,7 +131,7 @@ export function TimingTab({ data }: TabProps) {
         <CalendarHeat daily={data.daily} />
       </Card>
 
-      <Card title="Month by month" subtitle="Revenue bars (blue POS, orange storefront) with the order-count line; chips show growth over the previous month">
+      <Card title="Month by month" subtitle="POS/admin revenue bars with the order-count line; chips show growth over the previous month">
         <MonthlyChart monthly={data.monthly} />
       </Card>
 

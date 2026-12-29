@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { ResponsiveContainer, Treemap, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
-import { Card, Heatmap, Pill, SplitBar } from "./ui";
+import { Card, Heatmap, Pill } from "./ui";
 import {
   PALETTE, WEEK_ORDER, WEEKDAY_SHORT, DAYPARTS, DAYPART_HINT, inr, inrC, num, argmax, monthLabel,
 } from "./format";
@@ -136,16 +136,6 @@ export function CategoriesTab({ data, open }: TabProps) {
         </div>
       </Card>
 
-      <Card title="POS vs Storefront by category" subtitle="Which channel sells each category (revenue)">
-        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
-          {cats.slice(0, 10).map((c) => (
-            <div key={c.category}>
-              <button onClick={() => pick(c.category)} className="mb-1 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:underline">{c.category}</button>
-              <SplitBar a={c.ftsSales} b={c.ftwSales} format={inrC} />
-            </div>
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

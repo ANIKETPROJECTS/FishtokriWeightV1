@@ -7,7 +7,7 @@ import {
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LabelList } from "recharts";
 import { apiFetch } from "@/lib/api";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Card, Kpi, Pill, ChannelTag, SplitBar, BarList, Heatmap, Donut, Avatar, Thumb, Empty, Highlight } from "./ui";
+import { Card, Kpi, Pill, BarList, Heatmap, Donut, Avatar, Thumb, Empty, Highlight } from "./ui";
 import { WeekdayBars, HourBars } from "./charts";
 import {
   FTS_COLOR, PALETTE, WEEK_ORDER, WEEKDAY_SHORT, WEEKDAY_LONG, DAYPARTS, DAYPART_HINT,
@@ -94,10 +94,6 @@ function CustomerView({ data, target, open }: { data: any; target: Extract<Detai
             <Kpi label="Items bought" value={num(row.items)} icon={<Package className="h-4 w-4" />} color="#F97316" />
           </div>
 
-          <Card title="Which channel do they use?" subtitle="FTS = team / phone / store · FTW = website / app">
-            <SplitBar a={row.fts} b={row.ftw} format={(v) => `${v} orders`} />
-          </Card>
-
           <div className="grid gap-4 md:grid-cols-2">
             <Card title="Orders by weekday" subtitle="Tallest bar is their favourite day">
               <WeekdayBars values={data.weekday.map((w: any) => w.orders)} color="#8B5CF6" height={190} />
@@ -154,7 +150,6 @@ function CustomerView({ data, target, open }: { data: any; target: Extract<Detai
                 <li key={o.orderId} className="py-2.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-semibold text-slate-800">{o.orderId}</span>
-                    <ChannelTag channel={o.channel} />
                     <Pill color={STATUS_COLORS[o.status] || "#64748B"}>{String(o.status).replace(/_/g, " ")}</Pill>
                     <span className="ml-auto text-sm font-bold tabular-nums text-[#162B4D]">{inr(o.total)}</span>
                   </div>
@@ -219,13 +214,6 @@ function ProductView({ data, target, open }: { data: any; target: Extract<Detail
             <Kpi label="Buyers" value={num(k.customers)} icon={<Users className="h-4 w-4" />} color="#8B5CF6" />
           </div>
 
-          <Card title="POS vs Storefront" subtitle="Where this product is bought">
-            <div className="space-y-4">
-              <SplitBar a={p.ftsSales} b={p.ftwSales} format={inrC} />
-              <SplitBar a={p.ftsQty} b={p.ftwQty} format={(v) => `${num(v)} ${p.unit || ""}`} />
-            </div>
-          </Card>
-
           <div className="grid gap-4 md:grid-cols-2">
             <Card title="Quantity by weekday" subtitle="Which day customers buy it">
               <WeekdayBars values={p.weekday} color="#0EA5E9" height={190} />
@@ -278,13 +266,6 @@ function CategoryView({ data, target, open }: { data: any; target: Extract<Detai
             <Kpi label="Products" value={num(c.products)} icon={<Package className="h-4 w-4" />} color="#10B981" />
             <Kpi label="Buyers" value={num(c.customers)} icon={<Users className="h-4 w-4" />} color="#8B5CF6" />
           </div>
-
-          <Card title="POS vs Storefront" subtitle="Revenue and orders by channel">
-            <div className="space-y-4">
-              <SplitBar a={c.ftsSales} b={c.ftwSales} format={inrC} />
-              <SplitBar a={c.ftsOrders} b={c.ftwOrders} format={(v) => `${num(v)} orders`} />
-            </div>
-          </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
             <Card title="Orders by weekday">
@@ -341,10 +322,12 @@ export function DetailDrawer({
   }, [top, baseParams]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["analytics-detail", query],
+    queryKey: ["analytics-detail", "pos-only", query],
     queryFn: () => apiFetch(`/api/analytics/overview?${query}`),
     enabled: !!top,
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   return (

@@ -3,17 +3,14 @@ export type DetailTarget =
   | { type: "product"; key: string; name: string; image?: string; category?: string }
   | { type: "category"; name: string };
 
-export type TabId = "overview" | "channels" | "timing" | "products" | "categories" | "customers";
-export type Channel = "ALL" | "FTS" | "FTW";
+export type TabId = "overview" | "timing" | "products" | "categories" | "customers";
 
 /** The analytics payload is large and loosely typed on purpose; see api-server/src/lib/analytics-engine.mjs. */
 export type AnalyticsData = any;
 
 export interface TabProps {
   data: AnalyticsData;
-  channel: Channel;
   open: (target: DetailTarget) => void;
-  goTab: (tab: TabId) => void;
 }
 
 export const STATUS_COLORS: Record<string, string> = {
