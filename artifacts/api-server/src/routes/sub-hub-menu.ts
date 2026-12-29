@@ -49,6 +49,45 @@ function normalizeIdList(values: any) {
     .filter((id): id is mongoose.Types.ObjectId => id !== null);
 }
 
+function businessDateKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function isCouponExpired(expiresAt: unknown, now = new Date()): boolean {
+  if (!expiresAt) return false;
+  const expiry = new Date(String(expiresAt));
+  if (Number.isNaN(expiry.getTime())) return true;
+  return expiry.toISOString().slice(0, 10) < businessDateKey(now);
+}
+
+function availableProductStock(product: any, nowMs = Date.now()): number {
+  const batches: any[] = Array.isArray(product?.batches) ? product.batches : [];
+  return batches.reduce((sum: number, batch: any) => {
+    if (batch?.expiryDate && !(new Date(batch.expiryDate).getTime() >= nowMs)) return sum;
+    return sum + Math.max(0, Number(batch?.quantity) || 0);
+  }, 0);
+}
+
+async function getNewlyExpiredCouponCodes(
+  connection: any,
+  couponIds: any,
+  allowedExistingIds = new Set<string>(),
+): Promise<string[]> {
+  const ids = normalizeIdList(couponIds);
+  if (ids.length === 0) return [];
+  const coupons = await connection.db.collection("coupons").find({ _id: { $in: ids } }).toArray();
+  return coupons
+    .filter((coupon: any) => isCouponExpired(coupon.expiresAt) && !allowedExistingIds.has(String(coupon._id)))
+    .map((coupon: any) => String(coupon.code || coupon._id));
+}
+
 const PRODUCT_PREORDER_DAY_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
 const PRODUCT_PREORDER_AVAILABILITY_TYPES = new Set(["all", "weekdays", "date_range", "date_range_and_weekdays"]);
 
@@ -169,6 +208,14 @@ router.post("/products", async (req, res) => {
       preorderAvailability,
     } = req.body;
     if (!name) { res.status(400).json({ error: "ValidationError", message: "Name is required" }); return; }
+    const expiredCouponCodes = await getNewlyExpiredCouponCodes(ctx.conn, couponIds);
+    if (expiredCouponCodes.length > 0) {
+      res.status(400).json({
+        error: "ExpiredCoupon",
+        message: `Expired coupons cannot be assigned to products: ${expiredCouponCodes.join(", ")}`,
+      });
+      return;
+    }
     const validPreorderModes = new Set(["normal", "preorder_only"]);
     const normalizedPreorderMode = validPreorderModes.has(String(preorderMode)) ? String(preorderMode) : "normal";
     if (showInFreshPicks !== undefined && typeof showInFreshPicks !== "boolean") {
@@ -180,6 +227,10 @@ router.post("/products", async (req, res) => {
       return;
     }
     if (showInFreshPicks === true) {
+      if (availableProductStock(req.body) <= 0) {
+        res.status(409).json({ error: "NoFreshPickStock", message: "Add non-expired stock before selecting this product for Fresh Picks." });
+        return;
+      }
       const selectedCount = await ctx.conn.db.collection("products").countDocuments({ showInFreshPicks: true });
       if (selectedCount >= 4) {
         res.status(409).json({ error: "FreshPicksLimit", message: "You can select up to four Fresh Picks per sub-hub." });
@@ -291,12 +342,29 @@ router.put("/products/:productId", async (req, res) => {
     if (couponIds !== undefined) update.couponIds = normalizeIdList(couponIds);
     const existing = await ctx.conn.db.collection("products").findOne({ _id: oid });
     if (!existing) { res.status(404).json({ error: "NotFound", message: "Product not found" }); return; }
+    if (couponIds !== undefined) {
+      const existingCouponIds = new Set(
+        (existing.couponIds ?? []).map((value: any) => String(value?.$oid ?? value?._id ?? value)),
+      );
+      const expiredCouponCodes = await getNewlyExpiredCouponCodes(ctx.conn, couponIds, existingCouponIds);
+      if (expiredCouponCodes.length > 0) {
+        res.status(400).json({
+          error: "ExpiredCoupon",
+          message: `Expired coupons cannot be newly assigned to products: ${expiredCouponCodes.join(", ")}`,
+        });
+        return;
+      }
+    }
     const nextPreorderMode = preorderMode !== undefined ? String(preorderMode) : String(existing.preorderMode ?? "normal");
     if (showInFreshPicks === true && nextPreorderMode === "preorder_only") {
       res.status(400).json({ error: "ValidationError", message: "Preorder-only products cannot be selected for Fresh Picks" });
       return;
     }
     if (showInFreshPicks === true && existing.showInFreshPicks !== true) {
+      if (availableProductStock(existing) <= 0) {
+        res.status(409).json({ error: "NoFreshPickStock", message: "Add non-expired stock before selecting this product for Fresh Picks." });
+        return;
+      }
       const selectedCount = await ctx.conn.db.collection("products").countDocuments({
         showInFreshPicks: true,
         _id: { $ne: oid },

@@ -420,6 +420,31 @@ function StatusBadge({ active }: { active: boolean }) {
     : <span className="inline-flex items-center text-xs font-semibold bg-gray-400 text-white px-3 py-1 rounded-full">Inactive</span>;
 }
 
+function businessDateKey(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function isCouponExpired(expiresAt: unknown, todayKey = businessDateKey(new Date())): boolean {
+  if (!expiresAt) return false;
+  const expiry = new Date(String(expiresAt));
+  if (Number.isNaN(expiry.getTime())) return true;
+  return expiry.toISOString().slice(0, 10) < todayKey;
+}
+
+function CouponStatusBadge({ coupon }: { coupon: any }) {
+  if (isCouponExpired(coupon.expiresAt)) {
+    return <span data-testid={`status-coupon-expired-${coupon._id}`} className="inline-flex items-center text-xs font-semibold bg-red-500 text-white px-3 py-1 rounded-full">Expired</span>;
+  }
+  return <StatusBadge active={coupon.isActive !== false} />;
+}
+
 function ActionButtons({ onView, onEdit, onDelete }: { onView?: () => void; onEdit: () => void; onDelete: () => void }) {
   return (
     <div className="inline-flex items-center gap-1.5">
@@ -2140,6 +2165,7 @@ function CouponsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (c
   const [search, setSearch] = useState("");
   const [sortValue, setSortValue] = useState("code_asc");
   const [filters, setFilters] = useState<Record<string, string>>({ status: "all", type: "all" });
+  const todayKey = businessDateKey(new Date());
   const layout: Layout = "list";
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -2229,7 +2255,7 @@ function CouponsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (c
     { value: "expiry_asc", label: "Expiry Soonest" },
   ];
   const filterGroups: FilterGroup[] = [
-    { key: "status", label: "Status", options: [{ value: "all", label: "All" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }] },
+    { key: "status", label: "Status", options: [{ value: "all", label: "All" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "expired", label: "Expired" }] },
     { key: "type", label: "Type", options: [{ value: "all", label: "All Types" }, { value: "percentage", label: "Percentage" }, { value: "flat", label: "Flat" }] },
     { key: "firstTime", label: "Eligibility", options: [{ value: "all", label: "All" }, { value: "yes", label: "First Time Only" }] },
   ];
@@ -2237,8 +2263,9 @@ function CouponsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (c
   const processed = useMemo(() => {
     let items = [...coupons];
     if (search) items = items.filter((c) => c.code?.toLowerCase().includes(search.toLowerCase()));
-    if (filters.status === "active") items = items.filter((c) => c.isActive !== false);
-    if (filters.status === "inactive") items = items.filter((c) => c.isActive === false);
+    if (filters.status === "active") items = items.filter((c) => c.isActive !== false && !isCouponExpired(c.expiresAt, todayKey));
+    if (filters.status === "inactive") items = items.filter((c) => c.isActive === false && !isCouponExpired(c.expiresAt, todayKey));
+    if (filters.status === "expired") items = items.filter((c) => isCouponExpired(c.expiresAt, todayKey));
     if (filters.type !== "all") items = items.filter((c) => c.type === filters.type);
     if (filters.firstTime === "yes") items = items.filter((c) => c.isFirstTimeOnly === true);
     items.sort((a, b) => {
@@ -2249,7 +2276,7 @@ function CouponsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (c
       return 0;
     });
     return items;
-  }, [coupons, search, filters, sortValue]);
+  }, [coupons, search, filters, sortValue, todayKey]);
 
   const pagedCoupons = usePaginated(processed, 20, `${search}|${JSON.stringify(filters)}|${sortValue}`);
 
@@ -2313,7 +2340,7 @@ function CouponsTab({ subHubId, onSetExcel }: { subHubId: string; onSetExcel: (c
                   <td className="px-4 py-3 text-gray-500 text-xs">₹{c.minOrderAmount}</td>
                   <td className="px-4 py-3 text-gray-500 text-xs">{c.maxUsage ? `${c.maxUsage} per customer` : "Unlimited"}</td>
                   <td className="px-4 py-3 text-gray-500 text-xs">{c.expiresAt ? new Date(c.expiresAt).toLocaleDateString("en-IN") : "No expiry"}</td>
-                  <td className="px-4 py-3"><StatusBadge active={c.isActive !== false} /></td>
+                  <td className="px-4 py-3"><CouponStatusBadge coupon={c} /></td>
                   <td className="px-4 py-3"><ActionButtons onEdit={() => { setEditing(c); setModalOpen(true); }} onDelete={() => setDeleteId(String(c._id))} /></td>
                 </tr>
               ))}
@@ -2991,10 +3018,18 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
     }
   };
 
-  const batchesTotal = batches.reduce((s, b) => s + (Number(b.quantity) || 0), 0);
+  const availableStockTotal = batches.reduce((sum, batch) => {
+    const expiryTime = batch.expiryDate ? new Date(batch.expiryDate).getTime() : Number.POSITIVE_INFINITY;
+    if (batch.expiryDate && !(expiryTime >= Date.now())) return sum;
+    return sum + Math.max(0, Number(batch.quantity) || 0);
+  }, 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (showInFreshPicks && product?.showInFreshPicks !== true && availableStockTotal <= 0) {
+      toast({ title: "No available stock", description: "Fresh Picks can only be enabled for products with non-expired stock.", variant: "destructive" });
+      return;
+    }
     if (showInFreshPicks && preorderMode === "preorder_only") {
       toast({ title: "Preorder-only products cannot be Fresh Picks", description: "Choose a normal product to show on the customer display.", variant: "destructive" });
       return;
@@ -3035,7 +3070,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
       originalPrice: Number(originalPrice) || Number(price) || 0,
       discountPct,
       unit, grossWeight, netWeight,
-      quantity: batchesTotal,
+      quantity: availableStockTotal,
       status, isArchived, imageUrl,
       showInFreshPicks,
       lowStockThreshold: Number(lowStockThreshold) || 0,
@@ -3331,6 +3366,12 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
                 {preorderMode === "preorder_only" && (
                   <p className="mt-1 text-[11px] text-orange-700">Preorder-only products cannot be selected.</p>
                 )}
+                {availableStockTotal <= 0 && showInFreshPicks && (
+                  <p className="mt-1 text-[11px] text-orange-700">No non-expired stock is available; this selected product is currently hidden on the customer display.</p>
+                )}
+                {availableStockTotal <= 0 && !showInFreshPicks && (
+                  <p className="mt-1 text-[11px] text-orange-700">Add non-expired stock before selecting this product.</p>
+                )}
                 {freshPickCount >= 4 && product?.showInFreshPicks !== true && (
                   <p className="mt-1 text-[11px] text-orange-700">All four Fresh Picks slots are in use.</p>
                 )}
@@ -3339,7 +3380,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
                 data-testid="switch-show-in-fresh-picks"
                 aria-label="Show in Fresh Picks"
                 checked={showInFreshPicks}
-                disabled={!showInFreshPicks && (freshPickCount >= 4 || preorderMode === "preorder_only")}
+                disabled={!showInFreshPicks && (freshPickCount >= 4 || preorderMode === "preorder_only" || availableStockTotal <= 0)}
                 onCheckedChange={setShowInFreshPicks}
                 className="data-[state=checked]:bg-[#1A56DB] flex-shrink-0"
               />
@@ -3378,7 +3419,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-gray-600">Stock (Qty)</Label>
-                  <Input type="number" readOnly value={batchesTotal} className="h-9 bg-gray-50 text-gray-500 cursor-not-allowed" title="Derived from batches below" />
+                  <Input type="number" readOnly value={availableStockTotal} className="h-9 bg-gray-50 text-gray-500 cursor-not-allowed" title="Non-expired stock from batches below" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold text-gray-600 flex items-center gap-1">
@@ -3394,7 +3435,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
                   />
                 </div>
               </div>
-              {Number(lowStockThreshold) > 0 && batchesTotal <= Number(lowStockThreshold) && (
+              {Number(lowStockThreshold) > 0 && availableStockTotal <= Number(lowStockThreshold) && (
                 <div className="flex items-center gap-2 text-sm bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0" />
                   <span className="text-amber-700 font-semibold">Stock is at or below the low-stock threshold ({lowStockThreshold})</span>
@@ -3448,7 +3489,7 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
           <section>
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                Stock Batches ({batches.length}){batchesTotal > 0 && <span className="text-blue-600 font-bold normal-case">— Total: {batchesTotal}</span>}
+                Stock Batches ({batches.length}){availableStockTotal > 0 && <span className="text-blue-600 font-bold normal-case">— Available: {availableStockTotal}</span>}
               </p>
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
@@ -3546,9 +3587,17 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
                   {availableCoupons.map((c: any) => {
                     const id = String(c._id);
                     const checked = couponIds.includes(id);
+                    const expired = isCouponExpired(c.expiresAt);
                     return (
-                      <label key={id} className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${checked ? "border-[#1A56DB] bg-blue-50/50" : "border-gray-200 hover:border-gray-300 bg-white"}`}>
-                        <input type="checkbox" checked={checked} onChange={() => setCouponIds(checked ? couponIds.filter((x) => x !== id) : [...couponIds, id])} className="w-4 h-4 accent-[#1A56DB]" />
+                      <label key={id} className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors ${checked ? "border-[#1A56DB] bg-blue-50/50" : "border-gray-200 bg-white"} ${expired && !checked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-gray-300"}`}>
+                        <input
+                          data-testid={`checkbox-product-coupon-${id}`}
+                          type="checkbox"
+                          checked={checked}
+                          disabled={expired && !checked}
+                          onChange={() => setCouponIds(checked ? couponIds.filter((x) => x !== id) : [...couponIds, id])}
+                          className="w-4 h-4 accent-[#1A56DB]"
+                        />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-[#162B4D] font-mono tracking-wide">{c.code}</span>
@@ -3556,7 +3605,9 @@ function ProductModal({ isOpen, onClose, product, subHubId, categories, freshPic
                           </div>
                           <p className="text-[10px] text-gray-400">{c.type === "percentage" ? `${c.discountValue}% off` : `₹${c.discountValue} off`}{c.minOrderAmount ? ` · min ₹${c.minOrderAmount}` : ""}</p>
                         </div>
-                        {!c.isActive && <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full flex-shrink-0">Inactive</span>}
+                        {expired
+                          ? <span className="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded-full flex-shrink-0">Expired</span>
+                          : !c.isActive && <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full flex-shrink-0">Inactive</span>}
                       </label>
                     );
                   })}
